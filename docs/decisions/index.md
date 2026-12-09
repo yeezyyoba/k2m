@@ -1,0 +1,11 @@
+# Architecture decision records
+
+An Architecture Decision Record (ADR) captures one significant design decision: the problem,
+the options considered, what was chosen, and what follows from it. ADRs are never edited after
+they are accepted; a later ADR that changes a decision marks the earlier one as superseded.
+
+To add one, copy [`0000-template.md`](0000-template.md) to the next number and fill it in.
+
+| # | Title | Status |
+|---|---|---|
+| [0001](0001-project-structure-and-tooling.md) | Project structure and tooling | Accepted |
