@@ -6,9 +6,13 @@ Answers: can k2m run code on Kaggle entirely from the terminal, and what does
 Usage (from the repository root, venv active)::
 
     python spikes/kaggle_hello/run_spike.py --username YOUR_KAGGLE_USERNAME
+    python spikes/kaggle_hello/run_spike.py --username YOUR_KAGGLE_USERNAME --fail
 
 It creates (or updates) a private kernel named ``k2m-spike-hello`` in your
-Kaggle account. Results land in ``spikes/kaggle_hello/out/``:
+Kaggle account. With ``--fail`` it pushes ``kernel_fail.py`` instead, as a
+separate kernel named ``k2m-spike-fail``, and writes to ``out-fail/``.
+
+Results land in ``spikes/kaggle_hello/out/``:
 
 * ``report.json``: what the kernel saw (from ``kernel.py``).
 * ``timeline.json``: every distinct status, with seconds since the push.
@@ -30,8 +34,11 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SLUG = "k2m-spike-hello"
-TITLE = "k2m spike hello"  # Kaggle derives the slug from the title; keep them in step.
+# Kaggle derives the slug from the title, so each pair must stay in step.
+KERNELS = {
+    "hello": ("k2m-spike-hello", "k2m spike hello", "kernel.py"),
+    "fail": ("k2m-spike-fail", "k2m spike fail", "kernel_fail.py"),
+}
 
 # Status strings seen in the wild look like: has status "KernelWorkerStatus.RUNNING".
 # Parsing is deliberately loose because recording the raw text is the point.
@@ -44,14 +51,15 @@ def kaggle(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["kaggle", *args], capture_output=True, text=True, check=False)
 
 
-def build_kernel_dir(username: str, gpu: bool, internet: bool) -> Path:
-    """Write kernel.py and kernel-metadata.json into a fresh temporary folder."""
+def build_kernel_dir(username: str, kind: str, gpu: bool, internet: bool) -> Path:
+    """Write the kernel's code and kernel-metadata.json into a fresh temporary folder."""
+    slug, title, code_file = KERNELS[kind]
     folder = Path(tempfile.mkdtemp(prefix="k2m-spike-"))
-    shutil.copy(HERE / "kernel.py", folder / "kernel.py")
+    shutil.copy(HERE / code_file, folder / code_file)
     metadata = {
-        "id": f"{username}/{SLUG}",
-        "title": TITLE,
-        "code_file": "kernel.py",
+        "id": f"{username}/{slug}",
+        "title": title,
+        "code_file": code_file,
         "language": "python",
         "kernel_type": "script",
         "is_private": True,
@@ -76,17 +84,21 @@ def main() -> int:
     """Push, poll until finished, download output, and write the timeline."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--username", required=True, help="your Kaggle username")
+    parser.add_argument("--fail", action="store_true", help="push the kernel that crashes")
     parser.add_argument("--no-gpu", action="store_true", help="run on CPU only")
     parser.add_argument("--no-internet", action="store_true", help="disable internet")
     parser.add_argument("--poll", type=float, default=15.0, help="seconds between checks")
     parser.add_argument("--max-minutes", type=float, default=30.0, help="give up after this")
     args = parser.parse_args()
 
-    kernel_id = f"{args.username}/{SLUG}"
-    out = HERE / "out"
+    kind = "fail" if args.fail else "hello"
+    kernel_id = f"{args.username}/{KERNELS[kind][0]}"
+    out = HERE / ("out-fail" if args.fail else "out")
     out.mkdir(exist_ok=True)
 
-    folder = build_kernel_dir(args.username, gpu=not args.no_gpu, internet=not args.no_internet)
+    folder = build_kernel_dir(
+        args.username, kind, gpu=not args.no_gpu, internet=not args.no_internet
+    )
     print(f"Pushing {kernel_id} from {folder} ...")
     pushed_at = time.monotonic()
     push = kaggle("kernels", "push", "-p", str(folder))
