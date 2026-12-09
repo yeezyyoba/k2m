@@ -52,13 +52,70 @@ time since the push, and downloads the output. The kernel (`kernel.py`) writes a
 environment: Python version, `/kaggle` layout, environment variable names, GPU, internet
 access and disk space.
 
-**Results:** *pending first run.*
+**Run:** 2026-12-09, kernel `eyobnebyou/k2m-spike-hello`, GPU and internet on.
+
+**Results:** the push, status checks and output download all worked from the terminal with no
+browser step.
 
 | Seconds after push | Status | Raw output |
 |---|---|---|
-| | | |
+| 5.4 | `queued` | `eyobnebyou/k2m-spike-hello has status "KernelWorkerStatus.QUEUED"` |
+| 22.0 | `complete` | `eyobnebyou/k2m-spike-hello has status "KernelWorkerStatus.COMPLETE"` |
 
-**Environment seen by the kernel:** *pending.*
+The kernel itself ran in about 2 seconds, so with a 15-second poll interval the `RUNNING`
+state was never observed.
+
+**Environment seen by the kernel:**
+
+| Item | Value |
+|---|---|
+| Python | 3.13.16 |
+| OS | Linux 6.18, glibc 2.39 |
+| GPU | 2 × Tesla T4, 15 360 MiB each, driver 580.178.04 |
+| CUDA | 13.0.3 |
+| Working directory | `/kaggle/working` (≈ 20.9 GB free) |
+| `/kaggle` contains | `huggingface`, `input`, `lib`, `nbdev`, `src`, `working` |
+| `/kaggle/input` | empty (no datasets attached) |
+| Internet | reachable, HTTP 200 from PyPI in 0.14 s |
+| `KAGGLE_KERNEL_RUN_TYPE` | `Batch` |
+| `KAGGLE_URL_BASE` | `https://api.kaggle.com` |
+| `KAGGLE_GCP_ZONE` | `us-central1-b` |
+| Modal SDK | not installed |
+| Secrets-related variables | `KAGGLE_USER_SECRETS_TOKEN`, `KAGGLE_API_V1_TOKEN`, `KAGGLE_DATA_PROXY_TOKEN` (values not recorded) |
+
+**Log format:** `kaggle kernels output` downloads `<slug>.log`, a JSON array of entries such as
+`{"stream_name": "stdout", "time": 1.88, "data": "..."}`, where `time` is seconds since the
+kernel started.
+
+**Decisions:**
+
+- **Running on Kaggle from the terminal works.** The Kaggle runner (Phase 6) uses
+  `kaggle kernels push`, `status` and `output` as tested here.
+- **Platform detection** (Phase 5) treats the presence of `KAGGLE_KERNEL_RUN_TYPE` as "running on
+  Kaggle". It does not depend on the `/kaggle` folder alone.
+- **Status parsing** matches `KernelWorkerStatus.<NAME>` and must not assume every state will be
+  seen: short jobs can go from `QUEUED` to `COMPLETE` between two polls. Progress comes from the
+  heartbeat file (Phase 5), not from the status.
+- **Python 3.13 must be supported.** It is inside k2m's 3.10+ range; CI should add 3.13 to its
+  matrix (Phase 10).
+- **The kernel has to install its own dependencies.** Modal is not preinstalled, so the generated
+  kernel starts with `pip install` of k2m and its extras. The time this adds is measured when the
+  Modal spike runs inside Kaggle.
+- **Log parsing:** k2m reads the `.log` JSON to show Kaggle output in `k2m logs` (Phase 9).
+- **Secrets:** `KAGGLE_USER_SECRETS_TOKEN` is how Kaggle's own secrets client authenticates. Whether
+  secrets added on the website are available to CLI-pushed kernels is tested in the token spike.
+
+---
+
+## 2. What Kaggle reports when the code fails
+
+**Question:** What status does a kernel get when the training script raises an error, and does
+the output (log and any files written before the crash) still download?
+
+**Method:** `run_spike.py --fail` pushes `kernel_fail.py`, which writes a file, prints a line,
+then raises an exception. Same polling and download as spike 1.
+
+**Results:** *pending.*
 
 **Decisions:** *pending.*
 
@@ -66,7 +123,7 @@ access and disk space.
 
 ## Still to test
 
-- What status Kaggle reports for a kernel that raises an error, and for one that is cancelled.
+- What status Kaggle reports for a kernel that is cancelled, and whether the CLI can cancel one.
 - Whether a Kaggle kernel can write to a Modal Volume, and to the Hugging Face Hub.
 - How to get a Modal or Hugging Face token into a kernel pushed from the CLI.
 - Modal cold-start time and Volume read/write speed.
