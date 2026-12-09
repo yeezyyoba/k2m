@@ -1,0 +1,64 @@
+# Build and packaging configuration for k2m.
+#
+# Tool settings live in their own files (ruff.toml, mypy.ini, pytest.ini,
+# .coveragerc) so each tool's configuration can be read and changed on its own.
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "k2m"
+version = "0.1.0.dev0"
+description = "Train on Kaggle's free GPU and fail over to Modal from the last checkpoint when Kaggle stops."
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Eyob Nebyou" }]
+requires-python = ">=3.10"
+keywords = ["kaggle", "modal", "gpu", "training", "checkpoint", "failover", "pytorch"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Typing :: Typed",
+]
+# Core dependencies are kept small: the CLI, config parsing and terminal output.
+# Platform SDKs are optional extras so users install only what they need.
+dependencies = [
+    "pydantic>=2.6",   # validates k2m.yaml
+    "PyYAML>=6.0",     # reads k2m.yaml
+    "typer>=0.12",     # command-line interface
+    "rich>=13.7",      # terminal output
+]
+
+[project.optional-dependencies]
+kaggle = ["kaggle>=1.6"]
+modal = ["modal>=1.0"]
+hf = ["huggingface_hub>=0.24"]
+torch = ["torch>=2.2"]
+all = ["k2m[kaggle,modal,hf,torch]"]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "types-PyYAML>=6.0",
+    "pre-commit>=3.7",
+    "interrogate>=1.7",
+]
+docs = [
+    "mkdocs-material>=9.5",
+    "mkdocstrings[python]>=0.25",
+]
+
+[project.urls]
+Repository = "https://github.com/yeezyyoba/k2m"
+Issues = "https://github.com/yeezyyoba/k2m/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/k2m"]
