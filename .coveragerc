@@ -1,0 +1,14 @@
+# coverage.py configuration (used through pytest-cov).
+
+[run]
+source = k2m
+branch = True
+
+[report]
+show_missing = True
+# Target from the implementation plan: at least 85% on core modules.
+fail_under = 85
+exclude_lines =
+    pragma: no cover
+    if TYPE_CHECKING:
+    raise NotImplementedError
