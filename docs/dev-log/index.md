@@ -1,0 +1,9 @@
+# Development log
+
+One entry per phase: what was built, what changed from the plan, and the problems hit along
+the way. The plan itself is in
+[`IMPLEMENTATION_PLAN.md`](https://github.com/yeezyyoba/k2m/blob/main/IMPLEMENTATION_PLAN.md).
+
+| Phase | Entry |
+|---|---|
+| 1 | [Repo foundation and tooling](phase-1.md) |
