@@ -11,6 +11,7 @@ build-backend = "hatchling.build"
 name = "k2m"
 version = "0.1.0.dev0"
 description = "Train on Kaggle's free GPU and fail over to Modal from the last checkpoint when Kaggle stops."
+readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Eyob Nebyou" }]
