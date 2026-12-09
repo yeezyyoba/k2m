@@ -68,12 +68,18 @@ def load_config(path: Path | str = CONFIG_FILENAME) -> K2mConfig:
     return _resolve_paths(config, base_dir=config_path.resolve().parent)
 
 
+#: Prefix pydantic adds to messages from our own ``ValueError``s. It adds nothing
+#: for the reader, so it is removed.
+_VALUE_ERROR_PREFIX = "Value error, "
+
+
 def _format_errors(exc: ValidationError) -> str:
     """Turn pydantic's errors into ``  - field.path: message`` lines."""
     lines = []
     for error in exc.errors():
         location = ".".join(str(part) for part in error["loc"]) or "(top level)"
-        lines.append(f"  - {location}: {error['msg']}")
+        message = error["msg"].removeprefix(_VALUE_ERROR_PREFIX)
+        lines.append(f"  - {location}: {message}")
     return "\n".join(lines)
 
 

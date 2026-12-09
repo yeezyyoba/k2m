@@ -78,3 +78,10 @@ def test_validation_errors_are_listed_by_field(tmp_path: Path) -> None:
     assert "  - run_name:" in message
     assert "  - script:" in message
     assert "  - storage:" in message
+
+
+def test_messages_drop_pydantic_value_error_prefix(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError) as info:
+        load_config(write(tmp_path, "run_name: BAD\nscript: train.py\nstorage: {volume: v}\n"))
+    assert "Value error" not in info.value.message
+    assert "  - run_name: use 1-50 lowercase letters" in info.value.message
