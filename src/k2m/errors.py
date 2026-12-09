@@ -1,0 +1,36 @@
+"""Exception types raised by k2m.
+
+Every error that k2m raises on purpose derives from :class:`K2mError`, so
+callers (including the CLI) can tell k2m's own errors apart from bugs and from
+errors in the user's training code. New subclasses are added in the phase that
+first needs them, not ahead of time.
+"""
+
+from __future__ import annotations
+
+
+class K2mError(Exception):
+    """Base class for every error k2m raises deliberately.
+
+    Args:
+        message: What went wrong, written for the person running k2m.
+        hint: Optional suggestion for how to fix it. The CLI prints it on its
+            own line below the message.
+
+    Example:
+        >>> err = K2mError("storage volume not found", hint="run `modal volume create`")
+        >>> str(err)
+        'storage volume not found'
+        >>> err.hint
+        'run `modal volume create`'
+    """
+
+    def __init__(self, message: str, *, hint: str | None = None) -> None:
+        """Store the message and optional hint."""
+        super().__init__(message)
+        self.message = message
+        self.hint = hint
+
+
+class ConfigError(K2mError):
+    """The ``k2m.yaml`` file is missing, unreadable, or fails validation."""
