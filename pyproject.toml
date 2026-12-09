@@ -36,6 +36,9 @@ dependencies = [
     "rich>=13.7",      # terminal output
 ]
 
+[project.scripts]
+k2m = "k2m.cli.app:app"
+
 [project.optional-dependencies]
 kaggle = ["kaggle>=1.6"]
 modal = ["modal>=1.0"]
