@@ -41,7 +41,9 @@ dependencies = [
 k2m = "k2m.cli.app:app"
 
 [project.optional-dependencies]
-kaggle = ["kaggle>=1.6"]
+# `six` is listed because kaggle 2.2.5 imports it without declaring it as a
+# dependency (see docs/spikes.md, section 0). Remove once kaggle fixes this.
+kaggle = ["kaggle>=2.2", "six>=1.16"]
 modal = ["modal>=1.0"]
 hf = ["huggingface_hub>=0.24"]
 torch = ["torch>=2.2"]
