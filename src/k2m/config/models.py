@@ -36,6 +36,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 # Kaggle dataset references look like "owner/dataset-slug".
 _KAGGLE_DATASET_RE = re.compile(r"^[A-Za-z0-9_-]+/[a-z0-9][a-z0-9-]*$")
 
+# Run names end up in Kaggle kernel slugs and storage paths, so keep them to
+# characters that are safe in both. 50 characters leaves room for prefixes.
+_RUN_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,49}$")
+
 # Hugging Face repo ids look like "owner/repo-name".
 _HF_REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 
@@ -167,7 +171,7 @@ class K2mConfig(_Section):
         modal: Modal settings.
     """
 
-    run_name: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,49}$")
+    run_name: str
     script: Path
     requirements: Path | None = None
     data: DataConfig = DataConfig()
@@ -175,6 +179,17 @@ class K2mConfig(_Section):
     checkpoint: CheckpointConfig = CheckpointConfig()
     kaggle: KaggleConfig = KaggleConfig()
     modal: ModalConfig = ModalConfig()
+
+    @field_validator("run_name")
+    @classmethod
+    def _check_run_name(cls, value: str) -> str:
+        """Explain the naming rule in plain words instead of showing a regex."""
+        if not _RUN_NAME_RE.match(value):
+            raise ValueError(
+                "use 1-50 lowercase letters, digits and hyphens, starting with a letter "
+                f"or digit (for example 'mnist-demo'), got {value!r}"
+            )
+        return value
 
     @field_validator("script")
     @classmethod

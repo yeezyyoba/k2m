@@ -12,6 +12,7 @@ from typing import Annotated
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from k2m.cli.app import app
@@ -36,9 +37,11 @@ def validate(
     try:
         cfg = load_config(config)
     except ConfigError as exc:
-        _err.print(f"[bold red]Invalid config:[/] {exc.message}", markup=True, highlight=False)
+        # Escape the message: config errors can contain square brackets (regex
+        # patterns, YAML lists) that Rich would otherwise treat as markup tags.
+        _err.print(f"[bold red]Invalid config:[/] {escape(exc.message)}", highlight=False)
         if exc.hint:
-            _err.print(f"[yellow]Hint:[/] {exc.hint}", highlight=False)
+            _err.print(f"[yellow]Hint:[/] {escape(exc.hint)}", highlight=False)
         raise typer.Exit(code=ExitCode.K2M_ERROR) from exc
 
     _out.print(_summary(cfg))
