@@ -4,6 +4,9 @@
 target-version = "py310"
 line-length = 100
 src = ["src", "tests"]
+# Ruff can also format Python code blocks inside Markdown. Code in the docs and
+# plans is illustrative (often aligned for reading), so leave Markdown alone.
+extend-exclude = ["*.md"]
 
 [lint]
 select = [

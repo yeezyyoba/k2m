@@ -1,0 +1,47 @@
+# pre-commit hooks for k2m. They run on `git commit` and catch problems before
+# CI does.
+#
+# One-time setup, inside the activated virtual environment:
+#     pre-commit install
+# Run every hook on every file:
+#     pre-commit run --all-files
+#
+# mypy and interrogate run as "local" hooks with `language: system`, so they use
+# the versions and the installed k2m package from your virtual environment, the
+# same ones CI uses. Activate the venv before committing.
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files   # stops model weights or datasets being committed
+        args: ["--maxkb=500"]
+      - id: detect-private-key        # stops tokens and keys being committed
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6                      # keep in step with the ruff version in pyproject
+    hooks:
+      - id: ruff-check
+        args: ["--fix"]
+      - id: ruff-format
+
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy (strict)
+        entry: mypy
+        language: system
+        types: [python]
+        pass_filenames: false         # mypy.ini lists the files; check the whole project
+
+      - id: interrogate
+        name: interrogate (100% docstring coverage)
+        entry: interrogate --fail-under 100 src/k2m
+        language: system
+        types: [python]
+        pass_filenames: false

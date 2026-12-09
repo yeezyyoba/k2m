@@ -1,0 +1,185 @@
+"""Pydantic models describing a valid ``k2m.yaml``.
+
+Every model is frozen (read-only after creation) and forbids unknown keys, so
+a typo such as ``time_budget_hour`` fails loudly instead of being ignored.
+
+Example ``k2m.yaml``::
+
+    run_name: mnist-demo
+    script: train.py
+    requirements: requirements.txt
+    data:
+      local_path: ./data
+      kaggle_dataset: yeezyyoba/mnist-demo
+    storage:
+      backend: modal_volume
+      volume: k2m-checkpoints
+    checkpoint:
+      every_steps: 500
+      keep_last: 3
+    kaggle:
+      time_budget_hours: 11.5
+    modal:
+      gpu: L4
+      time_budget_hours: 23.5
+      spend_cap_usd: 25
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+# Kaggle dataset references look like "owner/dataset-slug".
+_KAGGLE_DATASET_RE = re.compile(r"^[A-Za-z0-9_-]+/[a-z0-9][a-z0-9-]*$")
+
+# Hugging Face repo ids look like "owner/repo-name".
+_HF_REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+
+# Kaggle caps GPU sessions at 12 hours and Modal caps a single function call at
+# 24 hours. Budgets above these caps could never be reached, so reject them.
+KAGGLE_MAX_HOURS = 12.0
+MODAL_MAX_HOURS = 24.0
+
+
+class _Section(BaseModel):
+    """Shared settings for every config model: read-only, no unknown keys."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class DataConfig(_Section):
+    """Where the training data comes from.
+
+    Attributes:
+        local_path: Folder on your machine holding the dataset. k2m uploads it
+            to Kaggle (as a Kaggle Dataset) and to Modal (to the Volume).
+        kaggle_dataset: Existing Kaggle Dataset to attach instead of, or as the
+            upload target for, ``local_path``. Format ``owner/slug``.
+    """
+
+    local_path: Path | None = None
+    kaggle_dataset: str | None = None
+
+    @field_validator("kaggle_dataset")
+    @classmethod
+    def _check_kaggle_dataset(cls, value: str | None) -> str | None:
+        """Reject dataset references that are not ``owner/slug``."""
+        if value is not None and not _KAGGLE_DATASET_RE.match(value):
+            raise ValueError(f"must look like 'owner/dataset-slug' (lowercase slug), got {value!r}")
+        return value
+
+
+class StorageConfig(_Section):
+    """Where checkpoints are stored so both platforms can reach them.
+
+    Attributes:
+        backend: ``modal_volume`` (default), ``hf_hub`` or ``local``. ``local``
+            only works for runs on your own machine and is meant for testing.
+        volume: Modal Volume name. Required when ``backend`` is
+            ``modal_volume``.
+        repo_id: Hugging Face repo id (``owner/name``). Required when
+            ``backend`` is ``hf_hub``. k2m creates it as a private repo.
+        path: Folder for checkpoints. Required when ``backend`` is ``local``.
+    """
+
+    backend: Literal["modal_volume", "hf_hub", "local"] = "modal_volume"
+    volume: str | None = None
+    repo_id: str | None = None
+    path: Path | None = None
+
+    @model_validator(mode="after")
+    def _check_backend_fields(self) -> StorageConfig:
+        """Make sure the field each backend needs is filled in."""
+        if self.backend == "modal_volume" and not self.volume:
+            raise ValueError("storage.volume is required when backend is 'modal_volume'")
+        if self.backend == "hf_hub":
+            if not self.repo_id:
+                raise ValueError("storage.repo_id is required when backend is 'hf_hub'")
+            if not _HF_REPO_RE.match(self.repo_id):
+                raise ValueError(
+                    f"storage.repo_id must look like 'owner/name', got {self.repo_id!r}"
+                )
+        if self.backend == "local" and self.path is None:
+            raise ValueError("storage.path is required when backend is 'local'")
+        return self
+
+
+class CheckpointConfig(_Section):
+    """How often to save checkpoints and how many to keep.
+
+    Attributes:
+        every_steps: Save a checkpoint every this many optimizer steps.
+        keep_last: Number of most recent checkpoints to keep in storage. Older
+            ones are deleted. At least 1.
+    """
+
+    every_steps: int = Field(default=500, gt=0)
+    keep_last: int = Field(default=3, ge=1)
+
+
+class KaggleConfig(_Section):
+    """Settings for the Kaggle part of a run.
+
+    Attributes:
+        enabled: Set to ``false`` to skip Kaggle and start directly on Modal.
+        accelerator: ``gpu`` or ``none`` (CPU only).
+        time_budget_hours: Stop and hand off after this many hours. Kept below
+            Kaggle's 12-hour cap so there is time to save a final checkpoint.
+    """
+
+    enabled: bool = True
+    accelerator: Literal["gpu", "none"] = "gpu"
+    time_budget_hours: float = Field(default=11.5, gt=0, le=KAGGLE_MAX_HOURS)
+
+
+class ModalConfig(_Section):
+    """Settings for the Modal part of a run.
+
+    Attributes:
+        gpu: Modal GPU type, for example ``T4``, ``L4``, ``A10G``, ``A100``.
+        time_budget_hours: Stop and resume in a fresh call after this many
+            hours. Kept below Modal's 24-hour cap per function call.
+        spend_cap_usd: k2m stops the run (after a checkpoint) before the
+            estimated Modal cost passes this amount.
+    """
+
+    gpu: str = "L4"
+    time_budget_hours: float = Field(default=23.5, gt=0, le=MODAL_MAX_HOURS)
+    spend_cap_usd: float = Field(default=25.0, gt=0)
+
+
+class K2mConfig(_Section):
+    """A complete ``k2m.yaml``.
+
+    Attributes:
+        run_name: Short name for the run. Lowercase letters, digits and
+            hyphens; used in Kaggle kernel slugs and storage paths.
+        script: Training script to run, relative to the config file.
+        requirements: Optional ``requirements.txt`` installed on both platforms.
+        data: Dataset settings.
+        storage: Checkpoint storage settings.
+        checkpoint: Checkpoint frequency and retention.
+        kaggle: Kaggle settings.
+        modal: Modal settings.
+    """
+
+    run_name: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,49}$")
+    script: Path
+    requirements: Path | None = None
+    data: DataConfig = DataConfig()
+    storage: StorageConfig
+    checkpoint: CheckpointConfig = CheckpointConfig()
+    kaggle: KaggleConfig = KaggleConfig()
+    modal: ModalConfig = ModalConfig()
+
+    @field_validator("script")
+    @classmethod
+    def _check_script_is_python(cls, value: Path) -> Path:
+        """Only ``.py`` scripts are supported for now (notebooks come later)."""
+        if value.suffix != ".py":
+            raise ValueError(f"must be a .py file, got {str(value)!r}")
+        return value
