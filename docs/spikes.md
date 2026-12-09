@@ -115,6 +115,46 @@ the output (log and any files written before the crash) still download?
 **Method:** `run_spike.py --fail` pushes `kernel_fail.py`, which writes a file, prints a line,
 then raises an exception. Same polling and download as spike 1.
 
+**Run:** 2026-12-09, kernel `eyobnebyou/k2m-spike-fail`.
+
+**Results:**
+
+| Seconds after push | Status | Raw output |
+|---|---|---|
+| 5.4 | `running` | `eyobnebyou/k2m-spike-fail has status "KernelWorkerStatus.RUNNING"` |
+| 23.5 | `error` | `eyobnebyou/k2m-spike-fail has status "KernelWorkerStatus.ERROR"` |
+
+- **Files written before the crash are kept.** `before_crash.txt` downloaded normally with
+  `kaggle kernels output`, alongside the log.
+- **The log has the full traceback** on `stderr`, at the same timestamp as the last `stdout`
+  line (1.07 s).
+- **Kaggle renames the script.** The traceback shows `/kaggle/src/script.py`, not
+  `kernel_fail.py`.
+- **Kaggle appends its own output after the script ends:** `SyntaxWarning`s from `mistune` and
+  `nbconvert`, then `[NbConvertApp] Converting notebook __script__.ipynb to html` and
+  `Writing ... bytes to __results__.html`, between 2.5 and 6 seconds later.
+
+**Decisions:**
+
+- **Checkpoints written before a failure survive** in `/kaggle/working`. Storage outside Kaggle is
+  still the source of truth, but this gives a fallback copy.
+- **The user's script must not depend on `__file__`** to find neighbouring files on Kaggle, because
+  of the rename. The generated kernel will `cd` into a known folder and pass paths explicitly.
+- **`k2m logs` filters Kaggle's post-run noise:** `[NbConvertApp]` lines and warnings from
+  Kaggle's own packages after the script's last line.
+- **Open question:** does a deliberate `sys.exit(75)` also show as `ERROR`? If so, the status alone
+  cannot tell "time budget reached, hand off" from "the code crashed". Tested in spike 3.
+
+---
+
+## 3. Does Kaggle distinguish exit codes?
+
+**Question:** k2m's training script exits with code `75` when its time budget runs out. Does
+Kaggle report that differently from a crash?
+
+**Method:** `run_spike.py --exit75` pushes `kernel_exit75.py`, which writes a `k2m_exit.json`
+marker file (as k2m would) and calls `sys.exit(75)`.
+
 **Results:** *pending.*
 
 **Decisions:** *pending.*
