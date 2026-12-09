@@ -1,0 +1,125 @@
+"""Spike driver: push a Kaggle kernel, watch it run, download its output.
+
+Answers: can k2m run code on Kaggle entirely from the terminal, and what does
+``kaggle kernels status`` report along the way?
+
+Usage (from the repository root, venv active)::
+
+    python spikes/kaggle_hello/run_spike.py --username YOUR_KAGGLE_USERNAME
+
+It creates (or updates) a private kernel named ``k2m-spike-hello`` in your
+Kaggle account. Results land in ``spikes/kaggle_hello/out/``:
+
+* ``report.json``: what the kernel saw (from ``kernel.py``).
+* ``timeline.json``: every distinct status, with seconds since the push.
+* ``*.log``: the kernel's log, as downloaded by the Kaggle CLI.
+
+Copy the findings into ``docs/spikes.md``. ``out/`` is git-ignored.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SLUG = "k2m-spike-hello"
+TITLE = "k2m spike hello"  # Kaggle derives the slug from the title; keep them in step.
+
+# Status strings seen in the wild look like: has status "KernelWorkerStatus.RUNNING".
+# Parsing is deliberately loose because recording the raw text is the point.
+STATUS_RE = re.compile(r"status\s+\"?(?:KernelWorkerStatus\.)?([A-Za-z_]+)\"?")
+TERMINAL = {"complete", "error", "cancel_acknowledged", "cancelacknowledged"}
+
+
+def kaggle(*args: str) -> subprocess.CompletedProcess[str]:
+    """Run the Kaggle CLI and return the finished process (never raises on failure)."""
+    return subprocess.run(["kaggle", *args], capture_output=True, text=True, check=False)
+
+
+def build_kernel_dir(username: str, gpu: bool, internet: bool) -> Path:
+    """Write kernel.py and kernel-metadata.json into a fresh temporary folder."""
+    folder = Path(tempfile.mkdtemp(prefix="k2m-spike-"))
+    shutil.copy(HERE / "kernel.py", folder / "kernel.py")
+    metadata = {
+        "id": f"{username}/{SLUG}",
+        "title": TITLE,
+        "code_file": "kernel.py",
+        "language": "python",
+        "kernel_type": "script",
+        "is_private": True,
+        "enable_gpu": gpu,
+        "enable_internet": internet,
+        "dataset_sources": [],
+        "competition_sources": [],
+        "kernel_sources": [],
+        "model_sources": [],
+    }
+    (folder / "kernel-metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+    return folder
+
+
+def parse_status(text: str) -> str:
+    """Pull the status word out of ``kaggle kernels status`` output, lower-cased."""
+    match = STATUS_RE.search(text)
+    return match.group(1).lower() if match else "unparsed"
+
+
+def main() -> int:
+    """Push, poll until finished, download output, and write the timeline."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--username", required=True, help="your Kaggle username")
+    parser.add_argument("--no-gpu", action="store_true", help="run on CPU only")
+    parser.add_argument("--no-internet", action="store_true", help="disable internet")
+    parser.add_argument("--poll", type=float, default=15.0, help="seconds between checks")
+    parser.add_argument("--max-minutes", type=float, default=30.0, help="give up after this")
+    args = parser.parse_args()
+
+    kernel_id = f"{args.username}/{SLUG}"
+    out = HERE / "out"
+    out.mkdir(exist_ok=True)
+
+    folder = build_kernel_dir(args.username, gpu=not args.no_gpu, internet=not args.no_internet)
+    print(f"Pushing {kernel_id} from {folder} ...")
+    pushed_at = time.monotonic()
+    push = kaggle("kernels", "push", "-p", str(folder))
+    print(push.stdout.strip() or push.stderr.strip())
+    if push.returncode != 0:
+        print("Push failed; see message above.", file=sys.stderr)
+        return 1
+
+    timeline: list[dict[str, object]] = []
+    last_raw = None
+    deadline = pushed_at + args.max_minutes * 60
+    while time.monotonic() < deadline:
+        result = kaggle("kernels", "status", kernel_id)
+        raw = (result.stdout + result.stderr).strip()
+        elapsed = round(time.monotonic() - pushed_at, 1)
+        if raw != last_raw:  # record only changes, to keep the timeline short
+            status = parse_status(raw)
+            timeline.append({"seconds": elapsed, "status": status, "raw": raw})
+            print(f"[{elapsed:7.1f}s] {status:<20} {raw}")
+            last_raw = raw
+            if status in TERMINAL:
+                break
+        time.sleep(args.poll)
+    else:
+        print(f"Gave up after {args.max_minutes} minutes.", file=sys.stderr)
+
+    (out / "timeline.json").write_text(json.dumps(timeline, indent=2), encoding="utf-8")
+    print("Downloading output ...")
+    got = kaggle("kernels", "output", kernel_id, "-p", str(out), "-o")
+    print(got.stdout.strip() or got.stderr.strip())
+    print(f"\nDone. Results are in {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
