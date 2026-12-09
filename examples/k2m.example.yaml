@@ -1,0 +1,29 @@
+# Example k2m configuration. Copy it next to your training script as
+# `k2m.yaml` and edit. Every field is documented in docs/config.md.
+# Relative paths are resolved against this file's folder.
+
+run_name: mnist-demo          # lowercase letters, digits and hyphens
+script: train.py              # the training script to run on both platforms
+requirements: requirements.txt
+
+data:
+  local_path: ./data                    # uploaded to Kaggle and to Modal
+  kaggle_dataset: yeezyyoba/mnist-demo  # Kaggle Dataset name to upload to
+
+storage:                      # where checkpoints live (both platforms reach it)
+  backend: modal_volume       # modal_volume | hf_hub | local
+  volume: k2m-checkpoints
+
+checkpoint:
+  every_steps: 500            # save every N optimizer steps
+  keep_last: 3                # older checkpoints are deleted
+
+kaggle:
+  enabled: true
+  accelerator: gpu            # gpu | none
+  time_budget_hours: 11.5     # hand off before Kaggle's 12 h cap
+
+modal:
+  gpu: L4                     # T4 | L4 | A10G | A100 | ...
+  time_budget_hours: 23.5     # below Modal's 24 h cap per call
+  spend_cap_usd: 25           # stop (after a checkpoint) before this cost
