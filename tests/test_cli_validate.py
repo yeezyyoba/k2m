@@ -7,6 +7,7 @@ from click import unstyle
 from typer.testing import CliRunner
 
 from k2m.cli.app import app
+from k2m.errors import ConfigError
 from k2m.exitcodes import ExitCode
 
 # `unstyle` strips ANSI colour codes; Rich adds them on CI runners.
@@ -57,3 +58,18 @@ def test_summary_describes_each_backend(tmp_path: Path, storage: str, expected: 
     assert result.exit_code == 0, result.output
     assert expected in unstyle(result.stdout)
     assert "disabled (start on Modal)" in unstyle(result.stdout)
+
+
+def test_square_brackets_in_errors_are_printed_literally(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Regression test: Rich used to treat "[...]" in error text as markup tags
+    # and silently drop it.
+    def fail(_path: Path) -> None:
+        raise ConfigError("pattern '^[a-z0-9]+$' failed", hint="see [docs]")
+
+    monkeypatch.setattr("k2m.cli.validate.load_config", fail)
+    result = runner.invoke(app, ["validate", "-c", str(tmp_path / "k2m.yaml")])
+    assert result.exit_code == ExitCode.K2M_ERROR
+    assert "'^[a-z0-9]+$'" in unstyle(result.stderr)
+    assert "see [docs]" in unstyle(result.stderr)
