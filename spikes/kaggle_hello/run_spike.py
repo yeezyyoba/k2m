@@ -84,6 +84,41 @@ def build_kernel_dir(
     return folder
 
 
+SPINNER = "|/-\\"
+
+
+def clear_line(live: bool) -> None:
+    """Erase the live status line so a normal line can be printed in its place."""
+    if live:
+        print("\r" + " " * 79 + "\r", end="", flush=True)
+
+
+def wait_with_live_line(status: str, started: float, seconds: float, live: bool) -> None:
+    """Sleep until the next status check, redrawing a one-line progress display.
+
+    Without it, the terminal is silent between checks and looks frozen. The line
+    shows a spinner, the current status, total elapsed time and a countdown.
+
+    Args:
+        status: The last status seen, shown on the line.
+        started: ``time.monotonic()`` value at push time, for the elapsed clock.
+        seconds: How long to wait before returning.
+        live: Redraw the line only when writing to a terminal.
+    """
+    end = time.monotonic() + seconds
+    tick = 0
+    while (left := end - time.monotonic()) > 0:
+        if live:
+            elapsed = time.monotonic() - started
+            line = (
+                f"{SPINNER[tick % len(SPINNER)]} {status} · {elapsed:5.0f}s elapsed · "
+                f"next check in {left:4.0f}s"
+            )
+            print(f"\r{line:<79}", end="", flush=True)
+        tick += 1
+        time.sleep(min(1.0, left))
+
+
 def parse_status(text: str) -> str:
     """Pull the status word out of ``kaggle kernels status`` output, lower-cased."""
     match = STATUS_RE.search(text)
@@ -132,6 +167,8 @@ def main() -> int:
 
     timeline: list[dict[str, object]] = []
     last_raw = None
+    status = "pushed"
+    live = sys.stdout.isatty()  # redraw one line in a terminal; plain lines when piped
     deadline = pushed_at + args.max_minutes * 60
     while time.monotonic() < deadline:
         result = kaggle("kernels", "status", kernel_id)
@@ -140,12 +177,14 @@ def main() -> int:
         if raw != last_raw:  # record only changes, to keep the timeline short
             status = parse_status(raw)
             timeline.append({"seconds": elapsed, "status": status, "raw": raw})
+            clear_line(live)
             print(f"[{elapsed:7.1f}s] {status:<20} {raw}")
             last_raw = raw
             if status in TERMINAL:
                 break
-        time.sleep(args.poll)
+        wait_with_live_line(status, pushed_at, args.poll, live)
     else:
+        clear_line(live)
         print(f"Gave up after {args.max_minutes} minutes.", file=sys.stderr)
 
     (out / "timeline.json").write_text(json.dumps(timeline, indent=2), encoding="utf-8")

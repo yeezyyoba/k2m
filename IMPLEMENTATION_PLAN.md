@@ -256,7 +256,7 @@ Scripts live in `spikes/`. Results go in `docs/spikes.md`. Write one doc commit 
 |---|---|---|
 | 9.1 | 4 | `k2m init`: interactive config, checks both tokens |
 | 9.2 | 6 | `status`, `logs --follow`, `download`, `list`, `cancel` |
-| 9.3 | 4 | rich output: progress, current platform, step, loss, estimated cost |
+| 9.3 | 4 | rich output: a **live status line** that redraws every second (spinner, platform, state, elapsed time, latest step and loss from the heartbeat, estimated cost, countdown to the next check), so a run never looks frozen; plain one-line-per-change output when not in a terminal |
 | 9.4 | 3 | Error messages with a suggested fix for the 10 most common failures |
 | 9.5 | 6 | Examples: Hugging Face text classifier, PyTorch Lightning (with READMEs) |
 | 9.6 | 7 | Docs: quickstart, config reference, FAQ, limitations; README rewrite with a GIF |
