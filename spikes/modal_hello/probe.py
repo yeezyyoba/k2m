@@ -15,7 +15,8 @@ Run from the repository root (venv active, ``modal setup`` done)::
     modal run spikes/modal_hello/probe.py --gpu      # on a T4 GPU
 
 Results are printed and saved to ``spikes/modal_hello/out/report_<cpu|gpu>.json``.
-Cost: a few cents at most (seconds of CPU or T4 time).
+Cost: a few cents at most (seconds of CPU or T4 time). GPU runs need a payment
+method on the Modal account; CPU runs do not.
 """
 
 from __future__ import annotations
@@ -88,15 +89,13 @@ def _probe(sent_at: float) -> dict[str, Any]:
     return report
 
 
+# Defined without a GPU. Modal checks every function in the app before running
+# anything, and accounts without a payment method cannot define GPU functions at
+# all, so the GPU is chosen at call time with `with_options` instead. k2m does the
+# same: the GPU comes from k2m.yaml, not from the code.
 @app.function(image=image, volumes={str(VOL): volume}, timeout=600)
-def probe_cpu(sent_at: float) -> dict[str, Any]:
-    """Run the probe on a CPU container."""
-    return _probe(sent_at)
-
-
-@app.function(image=image, volumes={str(VOL): volume}, gpu="T4", timeout=600)
-def probe_gpu(sent_at: float) -> dict[str, Any]:
-    """Run the probe on a T4 GPU container."""
+def probe(sent_at: float) -> dict[str, Any]:
+    """Run the probe; the caller picks CPU or GPU."""
     return _probe(sent_at)
 
 
@@ -110,11 +109,11 @@ def exit_75() -> None:
 @app.local_entrypoint()
 def main(gpu: bool = False) -> None:
     """Call the probe twice (cold, then warm) and the exit-75 function once."""
-    probe = probe_gpu if gpu else probe_cpu
+    target = probe.with_options(gpu="T4") if gpu else probe
     runs = []
     for label in ("cold", "warm"):
         sent = time.time()
-        result = probe.remote(sent)
+        result = target.remote(sent)
         result["call"] = label
         result["round_trip_seconds"] = round(time.time() - sent, 2)
         runs.append(result)
