@@ -242,7 +242,7 @@ Scripts live in `spikes/`. Results go in `docs/spikes.md`. Write one doc commit 
 | 8.1 | 4 | `controller/states.py`: enum + allowed-transition table + tests |
 | 8.2 | 5 | `controller/store.py`: `.k2m/runs/<id>.json`, atomic updates, list runs |
 | 8.3 | 4 | `controller/lock.py`: a run can be active on only one platform; lock is released on crash |
-| 8.4 | 5 | `controller/triggers.py`: timeout, error, quota exhausted, exit 75/76, stale heartbeat → handoff |
+| 8.4 | 5 | `controller/triggers.py`: timeout, error, quota exhausted, exit 75/76, stale heartbeat, **stuck in Kaggle's queue longer than `kaggle.queue_timeout_minutes`** → handoff |
 | 8.5 | 8 | `controller/machine.py`: main loop: submit → poll → decide → hand off → finish |
 | 8.6 | 4 | Resume after the controller itself crashes (`k2m resume <id>`) |
 | 8.7 | 3 | Retry policy: one Kaggle retry for flaky errors before handing off |
