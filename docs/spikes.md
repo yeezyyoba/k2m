@@ -247,8 +247,64 @@ seconds.
 
 ---
 
-## Still to test
+## 5. Cancelling, live logs and Kaggle's own time limit
 
-- What status Kaggle reports for a kernel that is cancelled, and whether the CLI can cancel one.
-- Whether a Kaggle kernel can write to the Hugging Face Hub (the fallback storage).
-- Modal cold-start time and Volume read/write speed.
+**Question:** The controller needs to (a) stop a Kaggle run that waits too long in the queue,
+(b) show what a run is doing while it runs, and (c) know what happens if Kaggle itself stops a
+run at a time limit.
+
+**Commands available** in Kaggle CLI 2.2.5 (`kaggle kernels -h`): `list`, `files`, `init`,
+`push`, `pull`, `output`, `status`, `logs`, `delete`, `topics`. Relevant findings:
+
+- **There is no cancel command**, and the Python API (`KaggleApi`) has no cancel or stop method
+  either. k2m cannot stop a queued or running Kaggle kernel from the terminal.
+- **`kaggle kernels logs -f <kernel>` streams live execution logs** from the running session.
+- **`kaggle kernels push --timeout SECONDS`** limits a run's time; Kaggle's global maximum still
+  applies.
+- **`push --accelerator`** selects the hardware, for example `NvidiaTeslaT4` (GPU T4 × 2).
+  The P100 is retired; requests for it run on a replacement.
+- **`push --no-run`** saves a version without running it.
+
+**Method:** `kernel_ticker.py` prints a JSON line with a timestamp every second for 40 seconds
+and updates `ticks.txt` each time.
+
+- `run_spike.py --ticker --no-gpu --follow-logs` streams the log with `logs -f` and records how
+  long each tick takes to arrive.
+- `run_spike.py --ticker --no-gpu --kaggle-timeout 15` lets Kaggle stop the kernel after
+  15 seconds, to see the status it reports and whether `ticks.txt` is kept.
+
+**Results:** *pending.*
+
+**Decisions so far:**
+
+- **No cancel, so k2m must never rely on stopping a Kaggle run.** When a run is stuck in the queue
+  past `kaggle.queue_timeout_minutes`, the controller starts Modal anyway and records that the run
+  now belongs to Modal (the run lock, Phase 8). If the Kaggle kernel starts later, the first thing
+  k2m's wrapper does is check that lock; finding the run owned by Modal, it exits at once without
+  training. A late Kaggle start therefore costs a few seconds, never a second copy of training
+  writing to the same checkpoints.
+
+---
+
+## 6. The Modal side of a handoff
+
+**Question:** When the handoff lands on Modal, how long does the function take to start, how fast
+can it read the checkpoint Kaggle wrote and write a new one, what hardware does it see, and what
+does the caller receive when the function exits with code 75?
+
+**Method:** `modal run spikes/modal_hello/probe.py` (CPU) and `... --gpu` (T4). The probe is
+called twice in a row (cold, then warm start). It reads `/spike/blob.bin` from spike 4 out of the
+mounted Volume, writes a new 64 MB file and commits the Volume. A third function calls
+`sys.exit(75)`.
+
+**Results:** *pending.*
+
+**Decisions:** *pending.*
+
+---
+
+## Deferred
+
+- **Writing to the Hugging Face Hub from Kaggle** (the fallback storage). Deferred to Phase 4,
+  where the `hf_hub` backend is built and tested; the token travels the same way as the Modal
+  token (ADR-0003).
