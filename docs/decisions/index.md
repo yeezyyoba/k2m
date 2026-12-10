@@ -10,3 +10,4 @@ To add one, copy [`0000-template.md`](0000-template.md) to the next number and f
 |---|---|---|
 | [0001](0001-project-structure-and-tooling.md) | Project structure and tooling | Accepted |
 | [0002](0002-run-outcome-from-marker-file.md) | Read a run's outcome from a marker file, not the platform status | Accepted |
+| [0003](0003-modal-token-via-private-kaggle-dataset.md) | Deliver the Modal token to Kaggle through a private dataset | Accepted |
