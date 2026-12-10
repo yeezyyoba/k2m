@@ -13,3 +13,4 @@ permanent record.
 
 Requirements: the dev environment plus `pip install -e ".[kaggle,modal]"`, a Kaggle API
 token in `~/.kaggle/access_token`, and `modal setup` done.
+| [`kaggle_hello/make_secrets_dataset.py`](kaggle_hello/make_secrets_dataset.py) | Can a private Kaggle Dataset carry the Modal token into a CLI-pushed kernel? | `python spikes/kaggle_hello/make_secrets_dataset.py --username <kaggle-user>`, then `run_spike.py --modal --secrets-dataset` |

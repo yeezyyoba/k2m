@@ -9,6 +9,7 @@ Usage (from the repository root, venv active)::
     python spikes/kaggle_hello/run_spike.py --username YOUR_KAGGLE_USERNAME --fail
     python spikes/kaggle_hello/run_spike.py --username YOUR_KAGGLE_USERNAME --exit75
     python spikes/kaggle_hello/run_spike.py --username YOUR_KAGGLE_USERNAME --modal
+    python spikes/kaggle_hello/run_spike.py --username USER --modal --secrets-dataset
 
 It creates (or updates) a private kernel named ``k2m-spike-hello`` in your
 Kaggle account. With ``--fail`` it pushes ``kernel_fail.py`` instead, as a
@@ -58,7 +59,9 @@ def kaggle(*args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["kaggle", *args], capture_output=True, text=True, check=False)
 
 
-def build_kernel_dir(username: str, kind: str, gpu: bool, internet: bool) -> Path:
+def build_kernel_dir(
+    username: str, kind: str, gpu: bool, internet: bool, datasets: list[str]
+) -> Path:
     """Write the kernel's code and kernel-metadata.json into a fresh temporary folder."""
     slug, title, code_file = KERNELS[kind]
     folder = Path(tempfile.mkdtemp(prefix="k2m-spike-"))
@@ -72,7 +75,7 @@ def build_kernel_dir(username: str, kind: str, gpu: bool, internet: bool) -> Pat
         "is_private": True,
         "enable_gpu": gpu,
         "enable_internet": internet,
-        "dataset_sources": [],
+        "dataset_sources": datasets,
         "competition_sources": [],
         "kernel_sources": [],
         "model_sources": [],
@@ -99,6 +102,11 @@ def main() -> int:
     mode.add_argument(
         "--modal", action="store_true", help="push the kernel that writes to a Modal Volume"
     )
+    parser.add_argument(
+        "--secrets-dataset",
+        action="store_true",
+        help="attach the private <username>/k2m-secrets dataset",
+    )
     parser.add_argument("--no-gpu", action="store_true", help="run on CPU only")
     parser.add_argument("--no-internet", action="store_true", help="disable internet")
     parser.add_argument("--poll", type=float, default=15.0, help="seconds between checks")
@@ -110,8 +118,9 @@ def main() -> int:
     out = HERE / ("out" if kind == "hello" else f"out-{kind}")
     out.mkdir(exist_ok=True)
 
+    datasets = [f"{args.username}/k2m-secrets"] if args.secrets_dataset else []
     folder = build_kernel_dir(
-        args.username, kind, gpu=not args.no_gpu, internet=not args.no_internet
+        args.username, kind, gpu=not args.no_gpu, internet=not args.no_internet, datasets=datasets
     )
     print(f"Pushing {kernel_id} from {folder} ...")
     pushed_at = time.monotonic()

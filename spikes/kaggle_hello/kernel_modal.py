@@ -8,6 +8,9 @@ Token sources tried, in order:
 1. Kaggle Secrets (``MODAL_TOKEN_ID`` and ``MODAL_TOKEN_SECRET``), attached to
    the notebook on the Kaggle website.
 2. Environment variables with the same names.
+3. A ``k2m_secrets.json`` file from an attached private dataset (found by
+   searching ``/kaggle/input``), the workaround tested after spike 4 showed
+   that Kaggle Secrets do not reach CLI-pushed kernels.
 
 Results go to ``/kaggle/working/report_modal.json``.
 """
@@ -27,6 +30,7 @@ VOLUME_NAME = "k2m-spike"
 REMOTE_PATH = "/spike/blob.bin"
 SIZE_MB = 64
 TOKEN_NAMES = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")
+SECRETS_FILE = "k2m_secrets.json"
 
 
 def timed_pip_install(package: str) -> dict[str, Any]:
@@ -72,6 +76,18 @@ def find_tokens() -> tuple[dict[str, str], dict[str, str]]:
         if name not in found and os.environ.get(name):
             found[name] = os.environ[name]
             report[f"env:{name}"] = "found"
+
+    # Dataset mount paths have changed over time, so search rather than guess.
+    matches = (
+        sorted(Path("/kaggle/input").rglob(SECRETS_FILE)) if Path("/kaggle/input").exists() else []
+    )
+    report["dataset_file"] = str(matches[0]) if matches else "not found under /kaggle/input"
+    if matches:
+        data = json.loads(matches[0].read_text(encoding="utf-8"))
+        for name in TOKEN_NAMES:
+            if name not in found and data.get(name):
+                found[name] = data[name]
+                report[f"dataset:{name}"] = "found"
     return found, report
 
 
