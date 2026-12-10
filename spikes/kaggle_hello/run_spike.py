@@ -8,12 +8,14 @@ Usage (from the repository root, venv active)::
     python spikes/kaggle_hello/run_spike.py --username YOUR_KAGGLE_USERNAME
     python spikes/kaggle_hello/run_spike.py --username YOUR_KAGGLE_USERNAME --fail
     python spikes/kaggle_hello/run_spike.py --username YOUR_KAGGLE_USERNAME --exit75
+    python spikes/kaggle_hello/run_spike.py --username YOUR_KAGGLE_USERNAME --modal
 
 It creates (or updates) a private kernel named ``k2m-spike-hello`` in your
 Kaggle account. With ``--fail`` it pushes ``kernel_fail.py`` instead, as a
 separate kernel named ``k2m-spike-fail``, and writes to ``out-fail/``.
 ``--exit75`` does the same with ``kernel_exit75.py`` (``k2m-spike-exit75``,
-``out-exit75/``).
+``out-exit75/``), and ``--modal`` with ``kernel_modal.py`` (``k2m-spike-modal``,
+``out-modal/``).
 
 Results land in ``spikes/kaggle_hello/out/``:
 
@@ -42,6 +44,7 @@ KERNELS = {
     "hello": ("k2m-spike-hello", "k2m spike hello", "kernel.py"),
     "fail": ("k2m-spike-fail", "k2m spike fail", "kernel_fail.py"),
     "exit75": ("k2m-spike-exit75", "k2m spike exit75", "kernel_exit75.py"),
+    "modal": ("k2m-spike-modal", "k2m spike modal", "kernel_modal.py"),
 }
 
 # Status strings seen in the wild look like: has status "KernelWorkerStatus.RUNNING".
@@ -93,13 +96,16 @@ def main() -> int:
     mode.add_argument(
         "--exit75", action="store_true", help="push the kernel that exits with code 75"
     )
+    mode.add_argument(
+        "--modal", action="store_true", help="push the kernel that writes to a Modal Volume"
+    )
     parser.add_argument("--no-gpu", action="store_true", help="run on CPU only")
     parser.add_argument("--no-internet", action="store_true", help="disable internet")
     parser.add_argument("--poll", type=float, default=15.0, help="seconds between checks")
     parser.add_argument("--max-minutes", type=float, default=30.0, help="give up after this")
     args = parser.parse_args()
 
-    kind = "fail" if args.fail else "exit75" if args.exit75 else "hello"
+    kind = next((k for k in ("fail", "exit75", "modal") if getattr(args, k)), "hello")
     kernel_id = f"{args.username}/{KERNELS[kind][0]}"
     out = HERE / ("out" if kind == "hello" else f"out-{kind}")
     out.mkdir(exist_ok=True)

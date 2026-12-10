@@ -9,7 +9,7 @@ permanent record.
 
 | Spike | Question | How to run |
 |---|---|---|
-| [`kaggle_hello/`](kaggle_hello/) | Can we push, run, watch and collect a Kaggle notebook entirely from the terminal? What does the Kaggle environment look like? What does a failed run report? | `python spikes/kaggle_hello/run_spike.py --username <kaggle-user>` (add `--fail` for the crashing kernel) |
+| [`kaggle_hello/`](kaggle_hello/) | Can we push, run, watch and collect a Kaggle notebook entirely from the terminal? What does the Kaggle environment look like? What does a failed run report? Can Kaggle write to a Modal Volume? | `python spikes/kaggle_hello/run_spike.py --username <kaggle-user>` (add `--fail`, `--exit75` or `--modal` for the other kernels) |
 
 Requirements: the dev environment plus `pip install -e ".[kaggle,modal]"`, a Kaggle API
 token in `~/.kaggle/access_token`, and `modal setup` done.
