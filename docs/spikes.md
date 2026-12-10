@@ -153,7 +153,47 @@ then raises an exception. Same polling and download as spike 1.
 Kaggle report that differently from a crash?
 
 **Method:** `run_spike.py --exit75` pushes `kernel_exit75.py`, which writes a `k2m_exit.json`
-marker file (as k2m would) and calls `sys.exit(75)`.
+marker file (as k2m would) and calls `sys.exit(75)`. The run finished overnight; the status and
+output were collected the next morning with `kaggle kernels status` and `kaggle kernels output`.
+
+**Results:**
+
+- **Status:** `eyobnebyou/k2m-spike-exit75 has status "KernelWorkerStatus.ERROR"`, the same as the
+  crashing kernel in spike 2.
+- **The log does not contain the exit code.** It has the script's one `stdout` line, then only
+  Kaggle's own post-run output (`SyntaxWarning`s and `[NbConvertApp]` lines). No traceback, since
+  `sys.exit` raises none.
+- **The marker file came back intact:** `{"exit_code": 75, "reason": "budget_reached", "step": 1234}`.
+- **Results can be collected long after the run.** Status and output were still available about
+  13 hours later, so the controller does not need to stay running while Kaggle works.
+
+**Decisions:**
+
+- **The platform status cannot tell k2m whether to hand off.** Every non-zero exit is `ERROR`.
+  The run's outcome comes from the `k2m_exit.json` marker instead; see
+  [ADR-0002](decisions/0002-run-outcome-from-marker-file.md).
+- **The controller can be stopped and resumed** (Phase 8): a run's result is still retrievable
+  hours later, so `k2m resume` can pick up a run whose controller was closed.
+
+---
+
+## 4. Can a Kaggle kernel write to a Modal Volume?
+
+**Question:** Can code running on Kaggle save checkpoints straight to a Modal Volume, and how
+does the Modal token get into a kernel that was pushed from the terminal?
+
+**Method:** `run_spike.py --modal` pushes `kernel_modal.py`. The kernel:
+
+1. installs the Modal SDK with `pip` and times it;
+2. looks for a Modal token in Kaggle Secrets (`MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET`) and in
+   environment variables, recording only *whether* each was found;
+3. uploads a 64 MB file of random bytes to the Modal Volume `k2m-spike`, reads it back, checks the
+   SHA-256 matches, and times both directions;
+4. writes `report_modal.json`.
+
+The first push is expected to find no token. The secrets are then attached to the notebook on the
+Kaggle website, and the kernel is pushed again from the terminal, to see whether secrets attached
+on the website survive a push from the CLI.
 
 **Results:** *pending.*
 
@@ -164,6 +204,5 @@ marker file (as k2m would) and calls `sys.exit(75)`.
 ## Still to test
 
 - What status Kaggle reports for a kernel that is cancelled, and whether the CLI can cancel one.
-- Whether a Kaggle kernel can write to a Modal Volume, and to the Hugging Face Hub.
-- How to get a Modal or Hugging Face token into a kernel pushed from the CLI.
+- Whether a Kaggle kernel can write to the Hugging Face Hub (the fallback storage).
 - Modal cold-start time and Volume read/write speed.
