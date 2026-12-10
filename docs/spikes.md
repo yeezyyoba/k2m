@@ -191,13 +191,35 @@ does the Modal token get into a kernel that was pushed from the terminal?
    SHA-256 matches, and times both directions;
 4. writes `report_modal.json`.
 
-The first push is expected to find no token. The secrets are then attached to the notebook on the
-Kaggle website, and the kernel is pushed again from the terminal, to see whether secrets attached
-on the website survive a push from the CLI.
+**Round 1: no token anywhere.** Kernel version 1, as expected:
 
-**Results:** *pending.*
+- `pip install modal` took **7.7 s** on Kaggle (5.8 s and 6.6 s in later runs).
+- With no secrets attached, Kaggle's secrets client fails with
+  `ConnectionError: Connection error trying to communicate with service.` rather than a
+  "secret not found" message.
 
-**Decisions:** *pending.*
+**Round 2: Kaggle Secrets, then a push from the terminal.** `MODAL_TOKEN_ID` and
+`MODAL_TOKEN_SECRET` were added under *Add-ons → Secrets* in the notebook editor and ticked, then
+the kernel was pushed again with `kaggle kernels push`. Result: the same `ConnectionError` for
+both, and no token found. This matches a report from another project that the link between a
+notebook and its Kaggle Secrets is managed only on the website and is not kept when the notebook
+is pushed through the CLI or API. Along the way the website editor created extra kernel versions
+(the push in round 2 was version 4), which does no harm.
+
+**Round 3: a private dataset.** `make_secrets_dataset.py` asks for the Modal token (without
+echoing it) and uploads it as `k2m_secrets.json` in a private dataset `<user>/k2m-secrets`.
+`run_spike.py --modal --secrets-dataset` attaches that dataset through `dataset_sources` in
+`kernel-metadata.json`, which is part of every push. The kernel searches `/kaggle/input` for the
+file, since the mount path is not guaranteed.
+
+*Round 3 results pending.*
+
+**Decisions so far:**
+
+- **Kaggle Secrets cannot carry k2m's tokens**, because k2m always pushes from the terminal.
+- **The error from Kaggle's secrets client is misleading.** If k2m ever reads Kaggle Secrets, it
+  must translate `ConnectionError` into "no secrets are attached to this notebook".
+- **Installing the Modal SDK on Kaggle costs about 6–8 seconds** per run, which is acceptable.
 
 ---
 
