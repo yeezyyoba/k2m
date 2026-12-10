@@ -212,14 +212,38 @@ echoing it) and uploads it as `k2m_secrets.json` in a private dataset `<user>/k2
 `kernel-metadata.json`, which is part of every push. The kernel searches `/kaggle/input` for the
 file, since the mount path is not guaranteed.
 
-*Round 3 results pending.*
+**Round 3 results.** The first round 3 push (kernel version 6, with GPU) stayed in `QUEUED` for
+more than 40 minutes, although the account had 29 h 58 min of its 30 h weekly GPU quota left. The
+same kernel pushed with `--no-gpu` (version 7) started within 5 seconds and completed in 54
+seconds.
 
-**Decisions so far:**
+| Measurement | Value |
+|---|---|
+| Token source | private dataset, mounted at `/kaggle/input/k2m-secrets/k2m_secrets.json` |
+| Kaggle Secrets | still `ConnectionError` (not used) |
+| `pip install modal` | 7.6 s |
+| Upload 64 MB to Modal Volume `k2m-spike` | 4.37 s (14.6 MB/s) |
+| Download 64 MB back | 4.48 s (14.3 MB/s) |
+| Bytes read back | 67 108 864 |
+| SHA-256 match | yes |
 
-- **Kaggle Secrets cannot carry k2m's tokens**, because k2m always pushes from the terminal.
-- **The error from Kaggle's secrets client is misleading.** If k2m ever reads Kaggle Secrets, it
-  must translate `ConnectionError` into "no secrets are attached to this notebook".
-- **Installing the Modal SDK on Kaggle costs about 6–8 seconds** per run, which is acceptable.
+**Decisions:**
+
+- **Kaggle can save checkpoints straight to a Modal Volume.** This was the largest risk in the
+  plan, and the Modal Volume stays the default storage backend.
+- **The Modal token reaches Kaggle through a private dataset**, not Kaggle Secrets; see
+  [ADR-0003](decisions/0003-modal-token-via-private-kaggle-dataset.md).
+- **The dataset mount path was `/kaggle/input/<slug>/`**, but the kernel keeps searching
+  `/kaggle/input` instead of assuming it.
+- **Checkpoint upload speed is about 14 MB/s.** A 1 GB checkpoint takes about 70 seconds, so the
+  time guard (Phase 5) must leave enough time before Kaggle's limit to upload the final checkpoint.
+  The safety margin will be based on the measured checkpoint size and upload speed.
+- **GPU runs can wait in Kaggle's queue for a long time**, even with quota left. k2m needs a
+  `kaggle.queue_timeout_minutes` setting: if a run is still `QUEUED` after that long, the
+  controller cancels it and starts on Modal instead (Phase 8).
+- **The weekly Kaggle GPU quota was 30 hours** for this account. `k2m status` should show how much
+  of it a run has used, where Kaggle exposes it.
+- **Kaggle Secrets' `ConnectionError`** is translated into a clear message if k2m ever reads them.
 
 ---
 
