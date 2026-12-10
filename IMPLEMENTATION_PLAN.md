@@ -242,7 +242,7 @@ Scripts live in `spikes/`. Results go in `docs/spikes.md`. Write one doc commit 
 | 8.1 | 4 | `controller/states.py`: enum + allowed-transition table + tests |
 | 8.2 | 5 | `controller/store.py`: `.k2m/runs/<id>.json`, atomic updates, list runs |
 | 8.3 | 4 | `controller/lock.py`: a run can be active on only one platform; lock is released on crash |
-| 8.4 | 5 | `controller/triggers.py`: timeout, error, quota exhausted, exit 75/76, stale heartbeat → handoff |
+| 8.4 | 5 | `controller/triggers.py`: timeout, error, quota exhausted, exit 75/76, stale heartbeat, **stuck in Kaggle's queue longer than `kaggle.queue_timeout_minutes`** → handoff |
 | 8.5 | 8 | `controller/machine.py`: main loop: submit → poll → decide → hand off → finish |
 | 8.6 | 4 | Resume after the controller itself crashes (`k2m resume <id>`) |
 | 8.7 | 3 | Retry policy: one Kaggle retry for flaky errors before handing off |
@@ -256,7 +256,7 @@ Scripts live in `spikes/`. Results go in `docs/spikes.md`. Write one doc commit 
 |---|---|---|
 | 9.1 | 4 | `k2m init`: interactive config, checks both tokens |
 | 9.2 | 6 | `status`, `logs --follow`, `download`, `list`, `cancel` |
-| 9.3 | 4 | rich output: progress, current platform, step, loss, estimated cost |
+| 9.3 | 4 | rich output: a **live status line** that redraws every second (spinner, platform, state, elapsed time, latest step and loss from the heartbeat, estimated cost, countdown to the next check), so a run never looks frozen; plain one-line-per-change output when not in a terminal |
 | 9.4 | 3 | Error messages with a suggested fix for the 10 most common failures |
 | 9.5 | 6 | Examples: Hugging Face text classifier, PyTorch Lightning (with READMEs) |
 | 9.6 | 7 | Docs: quickstart, config reference, FAQ, limitations; README rewrite with a GIF |

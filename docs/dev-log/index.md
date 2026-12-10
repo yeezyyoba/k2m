@@ -7,3 +7,4 @@ the way. The plan itself is in
 | Phase | Entry |
 |---|---|
 | 1 | [Repo foundation and tooling](phase-1.md) |
+| 2 | [Feasibility spikes](phase-2.md) |

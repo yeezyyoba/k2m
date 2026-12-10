@@ -130,13 +130,15 @@ src/k2m/
 └── exitcodes.py exit-code contract shared by all components
 tests/           pytest suite (100% docstring coverage, ≥85% test coverage enforced)
 examples/        example configs and, later, example training scripts
-docs/            documentation site (MkDocs), decision records, dev log
+spikes/          Phase 2 experiments against the real Kaggle and Modal (not packaged)
+docs/            documentation site (MkDocs), spike results, decision records, dev log
 ```
 
 ## Documentation
 
 - [Configuration reference](docs/config.md)
 - [CLI reference](docs/cli.md)
+- [Spike results](docs/spikes.md): what was tested against the real Kaggle and Modal
 - [Architecture decision records](docs/decisions/)
 - [Development log](docs/dev-log/)
 - [Roadmap](ROADMAP.md) and [implementation plan](IMPLEMENTATION_PLAN.md)

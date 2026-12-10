@@ -5,6 +5,18 @@ anything is built on them. Each section records the question, how it was tested,
 happened, and the decision it leads to. The spike scripts live in
 [`spikes/`](https://github.com/yeezyyoba/k2m/tree/main/spikes).
 
+## Summary
+
+| # | Question | Answer | Leads to |
+|---|---|---|---|
+| 0 | What setup does a user need? | Kaggle token in `~/.kaggle/access_token`; `modal setup`; Kaggle CLI 2.2.5 also needs `six` | `kaggle` extra installs `six`; `k2m init` checks setup |
+| 1 | Can k2m run Kaggle from the terminal? | Yes: `push`, `status`, `output` all work; 2 × T4, Python 3.13, internet | Kaggle runner design |
+| 2 | How does a crash look? | `ERROR`; files written before it are kept; full traceback in the log | Fallback checkpoint copy in `/kaggle/working` |
+| 3 | Does Kaggle report exit 75 differently? | No, also `ERROR`, and the log has no exit code | [ADR-0002](decisions/0002-run-outcome-from-marker-file.md): marker file |
+| 4 | Can Kaggle write to a Modal Volume? | Yes, 64 MB each way in about 4.4 s; but Kaggle Secrets do not reach CLI pushes | [ADR-0003](decisions/0003-modal-token-via-private-kaggle-dataset.md): token via private dataset |
+| 5 | Cancel, live logs, Kaggle's time limit? | No cancel; `logs -f` streams in real time; `--timeout` stops abruptly with `CANCEL_ACKNOWLEDGED` | Run lock instead of cancel; live log in the CLI; `--timeout` as a safety net |
+| 6 | What does the Modal side look like? | 4 s cold start; reads Kaggle's checkpoint; `commit()` needed; GPU needs a payment method | Handoff path confirmed; GPU chosen at call time |
+
 **Environment for all spikes:** macOS (Apple Silicon), Python 3.14, Kaggle CLI 2.2.5,
 Modal 1.7.0.
 
@@ -153,17 +165,225 @@ then raises an exception. Same polling and download as spike 1.
 Kaggle report that differently from a crash?
 
 **Method:** `run_spike.py --exit75` pushes `kernel_exit75.py`, which writes a `k2m_exit.json`
-marker file (as k2m would) and calls `sys.exit(75)`.
+marker file (as k2m would) and calls `sys.exit(75)`. The run finished overnight; the status and
+output were collected the next morning with `kaggle kernels status` and `kaggle kernels output`.
 
-**Results:** *pending.*
+**Results:**
 
-**Decisions:** *pending.*
+- **Status:** `eyobnebyou/k2m-spike-exit75 has status "KernelWorkerStatus.ERROR"`, the same as the
+  crashing kernel in spike 2.
+- **The log does not contain the exit code.** It has the script's one `stdout` line, then only
+  Kaggle's own post-run output (`SyntaxWarning`s and `[NbConvertApp]` lines). No traceback, since
+  `sys.exit` raises none.
+- **The marker file came back intact:** `{"exit_code": 75, "reason": "budget_reached", "step": 1234}`.
+- **Results can be collected long after the run.** Status and output were still available about
+  13 hours later, so the controller does not need to stay running while Kaggle works.
+
+**Decisions:**
+
+- **The platform status cannot tell k2m whether to hand off.** Every non-zero exit is `ERROR`.
+  The run's outcome comes from the `k2m_exit.json` marker instead; see
+  [ADR-0002](decisions/0002-run-outcome-from-marker-file.md).
+- **The controller can be stopped and resumed** (Phase 8): a run's result is still retrievable
+  hours later, so `k2m resume` can pick up a run whose controller was closed.
 
 ---
 
-## Still to test
+## 4. Can a Kaggle kernel write to a Modal Volume?
 
-- What status Kaggle reports for a kernel that is cancelled, and whether the CLI can cancel one.
-- Whether a Kaggle kernel can write to a Modal Volume, and to the Hugging Face Hub.
-- How to get a Modal or Hugging Face token into a kernel pushed from the CLI.
-- Modal cold-start time and Volume read/write speed.
+**Question:** Can code running on Kaggle save checkpoints straight to a Modal Volume, and how
+does the Modal token get into a kernel that was pushed from the terminal?
+
+**Method:** `run_spike.py --modal` pushes `kernel_modal.py`. The kernel:
+
+1. installs the Modal SDK with `pip` and times it;
+2. looks for a Modal token in Kaggle Secrets (`MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET`) and in
+   environment variables, recording only *whether* each was found;
+3. uploads a 64 MB file of random bytes to the Modal Volume `k2m-spike`, reads it back, checks the
+   SHA-256 matches, and times both directions;
+4. writes `report_modal.json`.
+
+**Round 1: no token anywhere.** Kernel version 1, as expected:
+
+- `pip install modal` took **7.7 s** on Kaggle (5.8 s and 6.6 s in later runs).
+- With no secrets attached, Kaggle's secrets client fails with
+  `ConnectionError: Connection error trying to communicate with service.` rather than a
+  "secret not found" message.
+
+**Round 2: Kaggle Secrets, then a push from the terminal.** `MODAL_TOKEN_ID` and
+`MODAL_TOKEN_SECRET` were added under *Add-ons → Secrets* in the notebook editor and ticked, then
+the kernel was pushed again with `kaggle kernels push`. Result: the same `ConnectionError` for
+both, and no token found. This matches a report from another project that the link between a
+notebook and its Kaggle Secrets is managed only on the website and is not kept when the notebook
+is pushed through the CLI or API. Along the way the website editor created extra kernel versions
+(the push in round 2 was version 4), which does no harm.
+
+**Round 3: a private dataset.** `make_secrets_dataset.py` asks for the Modal token (without
+echoing it) and uploads it as `k2m_secrets.json` in a private dataset `<user>/k2m-secrets`.
+`run_spike.py --modal --secrets-dataset` attaches that dataset through `dataset_sources` in
+`kernel-metadata.json`, which is part of every push. The kernel searches `/kaggle/input` for the
+file, since the mount path is not guaranteed.
+
+**Round 3 results.** The first round 3 push (kernel version 6, with GPU) stayed in `QUEUED` for
+more than 40 minutes, although the account had 29 h 58 min of its 30 h weekly GPU quota left. The
+same kernel pushed with `--no-gpu` (version 7) started within 5 seconds and completed in 54
+seconds.
+
+| Measurement | Value |
+|---|---|
+| Token source | private dataset, mounted at `/kaggle/input/k2m-secrets/k2m_secrets.json` |
+| Kaggle Secrets | still `ConnectionError` (not used) |
+| `pip install modal` | 7.6 s |
+| Upload 64 MB to Modal Volume `k2m-spike` | 4.37 s (14.6 MB/s) |
+| Download 64 MB back | 4.48 s (14.3 MB/s) |
+| Bytes read back | 67 108 864 |
+| SHA-256 match | yes |
+
+**Decisions:**
+
+- **Kaggle can save checkpoints straight to a Modal Volume.** This was the largest risk in the
+  plan, and the Modal Volume stays the default storage backend.
+- **The Modal token reaches Kaggle through a private dataset**, not Kaggle Secrets; see
+  [ADR-0003](decisions/0003-modal-token-via-private-kaggle-dataset.md).
+- **The dataset mount path was `/kaggle/input/<slug>/`**, but the kernel keeps searching
+  `/kaggle/input` instead of assuming it.
+- **Checkpoint upload speed is about 14 MB/s.** A 1 GB checkpoint takes about 70 seconds, so the
+  time guard (Phase 5) must leave enough time before Kaggle's limit to upload the final checkpoint.
+  The safety margin will be based on the measured checkpoint size and upload speed.
+- **GPU runs can wait in Kaggle's queue for a long time**, even with quota left. k2m needs a
+  `kaggle.queue_timeout_minutes` setting: if a run is still `QUEUED` after that long, the
+  controller cancels it and starts on Modal instead (Phase 8).
+- **The weekly Kaggle GPU quota was 30 hours** for this account. `k2m status` should show how much
+  of it a run has used, where Kaggle exposes it.
+- **Kaggle Secrets' `ConnectionError`** is translated into a clear message if k2m ever reads them.
+
+---
+
+## 5. Cancelling, live logs and Kaggle's own time limit
+
+**Question:** The controller needs to (a) stop a Kaggle run that waits too long in the queue,
+(b) show what a run is doing while it runs, and (c) know what happens if Kaggle itself stops a
+run at a time limit.
+
+**Commands available** in Kaggle CLI 2.2.5 (`kaggle kernels -h`): `list`, `files`, `init`,
+`push`, `pull`, `output`, `status`, `logs`, `delete`, `topics`. Relevant findings:
+
+- **There is no cancel command**, and the Python API (`KaggleApi`) has no cancel or stop method
+  either. k2m cannot stop a queued or running Kaggle kernel from the terminal.
+- **`kaggle kernels logs -f <kernel>` streams live execution logs** from the running session.
+- **`kaggle kernels push --timeout SECONDS`** limits a run's time; Kaggle's global maximum still
+  applies.
+- **`push --accelerator`** selects the hardware, for example `NvidiaTeslaT4` (GPU T4 × 2).
+  The P100 is retired; requests for it run on a replacement.
+- **`push --no-run`** saves a version without running it.
+
+**Method:** `kernel_ticker.py` prints a JSON line with a timestamp every second for 40 seconds
+and updates `ticks.txt` each time.
+
+- `run_spike.py --ticker --no-gpu --follow-logs` streams the log with `logs -f` and records how
+  long each tick takes to arrive.
+- `run_spike.py --ticker --no-gpu --kaggle-timeout 15` lets Kaggle stop the kernel after
+  15 seconds, to see the status it reports and whether `ticks.txt` is kept.
+
+**Results, live logs** (`k2m-spike-ticker` version 1, CPU): all 41 tick lines arrived through
+`logs -f` while the kernel ran, one per second and in order, followed by Kaggle's post-run lines;
+the stream ended by itself when the run completed (70.9 s after the push). The measured delay
+was a constant −0.42 s (−0.31 s for the first line): the Mac's clock was about 0.4 s behind
+Kaggle's, and a constant value means lines were not buffered or batched. Delivery is effectively
+real time.
+
+**Results, Kaggle's time limit** (version 2, `--timeout 15`):
+
+| Seconds after push | Status |
+|---|---|
+| 12.9 | `running` |
+| 47.0 | `cancel_acknowledged` (`KernelWorkerStatus.CANCEL_ACKNOWLEDGED`) |
+
+- The script ran for about **28 seconds**, not 15: the last log line is tick 27 at 27.9 s.
+- The stop is **abrupt**: the log ends at tick 27 with no traceback and none of Kaggle's usual
+  post-run lines.
+- **Output written before the stop is kept:** `ticks.txt` came back containing `27`.
+
+**Decisions:**
+
+- **No cancel, so k2m must never rely on stopping a Kaggle run.** When a run is stuck in the queue
+  past `kaggle.queue_timeout_minutes`, the controller starts Modal anyway and records that the run
+  now belongs to Modal (the run lock, Phase 8). If the Kaggle kernel starts later, the first thing
+  k2m's wrapper does is check that lock; finding the run owned by Modal, it exits at once without
+  training. A late Kaggle start therefore costs a few seconds, never a second copy of training
+  writing to the same checkpoints.
+- **Live logs:** `k2m run` and `k2m logs --follow` (Phase 9) stream the Kaggle log with
+  `kaggle kernels logs -f`, filter Kaggle's post-run lines, and show the latest lines under the
+  live status line. Training progress no longer depends on polling the status.
+- **Kaggle's `--timeout` is a safety net, not the main stop.** k2m passes it set somewhat above its
+  own time budget, so a stuck guard cannot overrun Kaggle's 12-hour session. Because Kaggle's stop
+  is abrupt and imprecise (about 13 seconds late here), the normal stop remains k2m's own guard,
+  which saves a checkpoint and writes the marker first.
+- **`CANCEL_ACKNOWLEDGED` means "stopped by a limit"**, distinct from `ERROR`. With no marker file
+  present, the controller treats it like the "no marker" row of ADR-0002: hand off if a recent
+  checkpoint exists.
+
+---
+
+## 6. The Modal side of a handoff
+
+**Question:** When the handoff lands on Modal, how long does the function take to start, how fast
+can it read the checkpoint Kaggle wrote and write a new one, what hardware does it see, and what
+does the caller receive when the function exits with code 75?
+
+**Method:** `modal run spikes/modal_hello/probe.py` (CPU) and `... --gpu` (T4). The probe is
+called twice in a row (cold, then warm start). It reads `/spike/blob.bin` from spike 4 out of the
+mounted Volume, writes a new 64 MB file and commits the Volume. A third function calls
+`sys.exit(75)`.
+
+**First attempt:** `modal run` stopped before running anything with
+`InvalidError('Please add a payment method to use T4 GPU functions.')`. Modal checks every
+function in an app before running any of them, so one GPU function blocked the CPU test too. The
+probe was changed to define a single CPU function and choose the GPU at call time with
+`probe.with_options(gpu="T4")`.
+
+**Results, CPU:**
+
+| Measurement | Cold call | Warm call (straight after) |
+|---|---|---|
+| Call to code running (`startup_seconds`) | 4.23 s | 0.78 s |
+| Full round trip | 6.13 s | 2.80 s |
+| Read the 64 MB file written from Kaggle | 0.65 s (98.5 MB/s) | 0.06 s (cached) |
+| Write 64 MB | 0.07 s | 0.08 s |
+| `volume.commit()` | 1.63 s | 2.23 s |
+
+- The file read on Modal was the one written from Kaggle in spike 4; both calls computed the same
+  checksum (`d4b1be0616f47ff9…`).
+- Environment: Python 3.12.16 (from `Image.debian_slim(python_version="3.12")`), 17 CPUs, no GPU.
+  Modal sets `MODAL_IS_REMOTE`, `MODAL_TASK_ID`, `MODAL_REGION`, `MODAL_CLOUD_PROVIDER` and others.
+- **Exit codes reach the caller on Modal:** `sys.exit(75)` inside the function was raised in the
+  caller as `builtins.SystemExit: 75`, with the container's traceback printed.
+- **GPU run:** not done. GPU functions require a payment method on the Modal account (see below).
+
+**Decisions:**
+
+- **The handoff path works end to end:** a checkpoint written from Kaggle is readable on Modal a
+  few seconds after the Modal function is called.
+- **Modal start-up is fast (about 4 s cold),** so the handoff adds seconds, not minutes, plus the
+  image build on first use.
+- **Writes on Modal are followed by `volume.commit()`** (about 2 s per 64 MB here) before the
+  checkpoint counts as saved; otherwise other machines may not see it. The checkpoint manager
+  (Phase 3) and storage backend (Phase 4) do this.
+- **Platform detection** treats `MODAL_IS_REMOTE` as "running on Modal".
+- **The marker file stays the single source of truth** even though Modal reports exit codes, so
+  the controller handles both platforms the same way (ADR-0002).
+- **GPU on Modal needs a payment method.** Without one, Modal refuses to run GPU functions at all,
+  even with free credit left. `k2m init` (Phase 9) checks this and explains it, and the docs say
+  so up front. k2m defines Modal functions without a GPU and applies `modal.gpu` from `k2m.yaml`
+  at call time with `with_options`, so a missing payment method fails with a clear message rather
+  than blocking unrelated functions.
+
+
+
+---
+
+## Deferred
+
+- **Writing to the Hugging Face Hub from Kaggle** (the fallback storage). Deferred to Phase 4,
+  where the `hf_hub` backend is built and tested; the token travels the same way as the Modal
+  token (ADR-0003).

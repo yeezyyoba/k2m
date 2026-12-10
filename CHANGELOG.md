@@ -20,3 +20,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Commented example config in `examples/k2m.example.yaml`.
 - Documentation: README, contributing guide, code of conduct, configuration and CLI
   references, MkDocs site with generated API reference, ADR-0001, Phase 1 dev log.
+- Phase 2 feasibility spikes in `spikes/`, with results in `docs/spikes.md`: running Kaggle from
+  the terminal, failure and exit-code reporting, Kaggle-to-Modal Volume round trip, live logs,
+  Kaggle's run-time limit and the Modal side of a handoff.
+- ADR-0002 (a run's outcome comes from a marker file) and ADR-0003 (Modal token reaches Kaggle
+  through a private dataset).
+
+### Changed
+
+- The `kaggle` extra now also installs `six`, which Kaggle CLI 2.2.5 imports without declaring.

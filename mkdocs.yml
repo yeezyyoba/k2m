@@ -28,13 +28,17 @@ nav:
   - Guides:
       - Configuration: config.md
       - CLI: cli.md
+  - Spike results: spikes.md
   - Architecture decisions:
       - decisions/index.md
       - decisions/0001-project-structure-and-tooling.md
+      - decisions/0002-run-outcome-from-marker-file.md
+      - decisions/0003-modal-token-via-private-kaggle-dataset.md
       - Template: decisions/0000-template.md
   - Development log:
       - dev-log/index.md
       - Phase 1: dev-log/phase-1.md
+      - Phase 2: dev-log/phase-2.md
   - API reference:
       - k2m.config: reference/config.md
       - k2m.cli: reference/cli.md
