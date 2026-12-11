@@ -17,7 +17,8 @@ checkpoint and continues from the same step.
 > [roadmap](ROADMAP.md)). Today it has its configuration format and the `k2m validate`
 > command, and checkpointing that survives a killed process (try
 > [`examples/quickstart`](examples/quickstart/)). Checkpoints can be stored in a Modal Volume or a
-> Hugging Face repository. Running on Kaggle and Modal arrives in Phases 5–8.
+> Hugging Face repository, and a training script stops itself cleanly before its time budget runs
+> out. Running on Kaggle and Modal arrives in Phases 6–8.
 
 ---
 
@@ -57,7 +58,7 @@ at most a few steps of work are lost.
 | `k2m --version`, `k2m validate` | ✅ Done |
 | Full-state checkpoints that resume at the same step, with identical results | ✅ Done |
 | Modal Volume and Hugging Face Hub storage (Modal verified against the real service) | ✅ Done |
-| Self-stop before the platform's time limit | 🔜 Phase 5 |
+| Self-stop before the platform's time limit, and clean stop on SIGTERM / Ctrl+C | ✅ Done |
 | Run on Kaggle from the terminal (no browser) | 🔜 Phase 6 |
 | Run and resume on Modal, with a spending cap | 🔜 Phase 7 |
 | Automatic Kaggle → Modal failover | 🔜 Phase 8 |
@@ -126,7 +127,9 @@ machine.
 
 ```
 src/k2m/
+├── session.py   Session: what a training script uses (resume, save, stop in time)
 ├── ckpt/        checkpoints: save and resume the full training state
+├── runtime/     platform detection, time budget, stop signals, heartbeat, exit marker
 ├── cli/         the `k2m` command (Typer)
 ├── storage/     where checkpoints live: Modal Volume, Hugging Face Hub, local folder
 ├── config/      k2m.yaml models and loader (pydantic)
@@ -134,7 +137,7 @@ src/k2m/
 ├── utils/       shared helpers (retry with backoff)
 └── exitcodes.py exit-code contract shared by all components
 tests/           pytest suite (100% docstring coverage, ≥85% test coverage enforced)
-examples/        example configs and, later, example training scripts
+examples/        example config and the quickstart training script
 spikes/          Phase 2 experiments against the real Kaggle and Modal (not packaged)
 docs/            documentation site (MkDocs), spike results, decision records, dev log
 ```
@@ -143,6 +146,7 @@ docs/            documentation site (MkDocs), spike results, decision records, d
 
 - [Checkpoint guide](docs/modules/ckpt.md) and [checkpoint format](docs/checkpoint-format.md)
 - [Storage guide](docs/modules/storage.md)
+- [Runtime guide](docs/modules/runtime.md): the `Session`, time budgets, stop signals, the exit marker
 - [Configuration reference](docs/config.md)
 - [CLI reference](docs/cli.md)
 - [Spike results](docs/spikes.md): what was tested against the real Kaggle and Modal

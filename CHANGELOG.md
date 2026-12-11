@@ -43,6 +43,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Docs: storage guide with how to add a backend, ADR-0005, Phase 4 dev log.
 - Tests that need real cloud accounts are marked `integration` and skipped unless run with
   `pytest -m integration`.
+- Runtime (`k2m.runtime`) and `k2m.session.Session`: detects Kaggle, Modal or a local machine;
+  stops a training script before its time budget runs out (11.5 h on Kaggle, 23.5 h on Modal) by
+  reserving time for the slowest recent step, the longest save and a safety margin; turns SIGTERM
+  and Ctrl+C into a save and exit code 76; writes `heartbeat.json` with live progress and
+  `k2m_exit.json` with how the run ended (finished, handed off, crashed). A finished run is not
+  trained again.
+- `checkpoint.safety_margin_seconds` and `checkpoint.heartbeat_seconds` in `k2m.yaml`.
+- The quickstart example uses the `Session` and takes `--budget-seconds`.
+- Docs: runtime guide, ADR-0006, Phase 5 dev log.
 
 ### Changed
 
