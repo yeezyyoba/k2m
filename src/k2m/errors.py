@@ -34,3 +34,7 @@ class K2mError(Exception):
 
 class ConfigError(K2mError):
     """The ``k2m.yaml`` file is missing, unreadable, or fails validation."""
+
+
+class CheckpointError(K2mError):
+    """A checkpoint is missing, incomplete, corrupted, or from an unsupported version."""
