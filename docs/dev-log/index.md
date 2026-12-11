@@ -9,3 +9,4 @@ the way. The plan itself is in
 | 1 | [Repo foundation and tooling](phase-1.md) |
 | 2 | [Feasibility spikes](phase-2.md) |
 | 3 | [Checkpoint core](phase-3.md) |
+| 4 | [Storage backends](phase-4.md) |

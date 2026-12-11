@@ -37,7 +37,9 @@ repos:
         entry: mypy
         language: system
         types: [python]
-        pass_filenames: false         # mypy.ini lists the files; check the whole project
+        # Check only the files being committed, so untracked files from later
+        # commits cannot fail this one. CI type-checks the whole project.
+        pass_filenames: true
 
       - id: interrogate
         name: interrogate (100% docstring coverage)

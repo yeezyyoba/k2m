@@ -91,9 +91,10 @@ def test_save_writes_state_and_manifest(tmp_path: Path) -> None:
     model, optimizer, _, _ = build()
     ckpt = Checkpointer(tmp_path)
     ckpt.resume_or_start(model=model, optimizer=optimizer)
-    folder = ckpt.save(step=500, epoch=1, samples_in_epoch=64, metrics={"loss": 0.4})
+    key = ckpt.save(step=500, epoch=1, samples_in_epoch=64, metrics={"loss": 0.4})
 
-    assert folder.name == "step-0000000500"
+    assert key == "step-0000000500"
+    folder = tmp_path / key  # a path is stored in a LocalStorage with the same layout
     assert (folder / STATE_NAME).is_file()
     manifest = read_manifest(folder)
     assert (manifest.step, manifest.epoch, manifest.samples_in_epoch) == (500, 1, 64)
@@ -125,7 +126,7 @@ def test_damaged_latest_checkpoint_falls_back_to_the_previous_one(
     ckpt.resume_or_start(model=model, optimizer=optimizer)
     ckpt.save(step=3)
     newest = ckpt.save(step=6)
-    state = newest / STATE_NAME
+    state = tmp_path / newest / STATE_NAME
     data = bytearray(state.read_bytes())
     data[len(data) // 2] ^= 0xFF  # flip one byte: same size, wrong checksum
     state.write_bytes(bytes(data))
@@ -143,26 +144,27 @@ def test_incomplete_checkpoint_is_ignored(tmp_path: Path) -> None:
     ckpt.resume_or_start(model=model, optimizer=optimizer)
     ckpt.save(step=3)
     unfinished = ckpt.save(step=6)
-    (unfinished / MANIFEST_NAME).unlink()  # as if the process died before the manifest
+    (tmp_path / unfinished / MANIFEST_NAME).unlink()  # as if the process died before the manifest
 
     latest = Checkpointer(tmp_path).latest()
     assert latest is not None
     assert latest[0].step == 3
 
 
-def test_truncated_state_file_is_not_considered_complete(tmp_path: Path) -> None:
+def test_checkpoint_without_its_state_file_is_not_complete(tmp_path: Path) -> None:
     model, optimizer, _, _ = build()
     ckpt = Checkpointer(tmp_path, keep_last=5)
     ckpt.resume_or_start(model=model, optimizer=optimizer)
     ckpt.save(step=3)
-    folder = ckpt.save(step=6)
-    state = folder / STATE_NAME
-    state.write_bytes(state.read_bytes()[:10])
+    key = ckpt.save(step=6)
+    (tmp_path / key / STATE_NAME).unlink()  # manifest present, state file missing
     assert [m.step for m, _ in Checkpointer(tmp_path).complete_checkpoints()] == [3]
 
 
 def test_keeps_only_the_newest_checkpoints_and_removes_leftovers(tmp_path: Path) -> None:
-    (tmp_path / folder_name(1)).mkdir()  # leftover from an interrupted save
+    leftover = tmp_path / folder_name(1)  # an interrupted save: state but no manifest
+    leftover.mkdir()
+    (leftover / STATE_NAME).write_bytes(b"partial")
     (tmp_path / "notes").mkdir()  # unrelated folders are left alone
     model, optimizer, _, _ = build()
     ckpt = Checkpointer(tmp_path, keep_last=2)

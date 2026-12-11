@@ -50,7 +50,7 @@ Checkpoints must live somewhere **both** Kaggle and Modal can reach.
 |---|---|---|---|
 | `backend` | `modal_volume` \| `hf_hub` \| `local` | `modal_volume` | Which storage to use. |
 | `volume` | string | none | Modal Volume name. **Required** for `modal_volume`. |
-| `repo_id` | string | none | Hugging Face repo id, `owner/name`. **Required** for `hf_hub`. Created as a private repo. |
+| `repo_id` | string | none | Hugging Face repo id, `owner/name`. **Required** for `hf_hub`. Created as a private repo. The Hub limits commits per hour; see the [storage guide](modules/storage.md#hugging-face-hub). |
 | `path` | path | none | Folder for checkpoints. **Required** for `local`. Only useful for runs on your own machine and for testing. |
 
 ## `checkpoint`

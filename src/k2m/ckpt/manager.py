@@ -14,20 +14,25 @@ Typical use::
             if ckpt.should_save(step):
                 ckpt.save(step=step, epoch=epoch, samples_in_epoch=..., metrics={"loss": loss})
 
-Layout on disk, one folder per checkpoint::
+Checkpoints are kept in a :class:`~k2m.storage.base.Storage` backend, one
+folder per checkpoint (here with ``prefix="mnist-demo"``)::
 
-    checkpoints/
+    mnist-demo/
         step-0000000500/  state.pt  manifest.json
         step-0000001000/  state.pt  manifest.json
 
-In Phase 4 the folder becomes a storage backend (Modal Volume, Hugging Face
-Hub) behind the same interface.
+Passing a path instead of a storage uses a local folder. Each file is first
+written to a local scratch folder (crash-safe, see :mod:`k2m.ckpt.io`), then
+uploaded: ``state.pt`` first, ``manifest.json`` last, so a checkpoint whose
+upload was interrupted has no manifest and is ignored.
 """
 
 from __future__ import annotations
 
 import logging
 import shutil
+import tempfile
+from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
@@ -40,7 +45,9 @@ from k2m.ckpt.manifest import MANIFEST_NAME, STATE_NAME, Manifest, read_manifest
 from k2m.ckpt.retention import plan_deletions
 from k2m.ckpt.sampler import ResumableSampler
 from k2m.ckpt.state import Stateful, capture_state, restore_state
-from k2m.errors import CheckpointError
+from k2m.errors import CheckpointError, StorageError
+from k2m.storage.base import Storage, validate_key
+from k2m.storage.local import LocalStorage
 
 logger = logging.getLogger(__name__)
 
@@ -101,7 +108,8 @@ class ResumeInfo:
         samples_in_epoch: Samples of that epoch already used.
         metrics: Metrics saved with the checkpoint.
         extra: The ``extra`` state saved with the checkpoint.
-        checkpoint: Folder of the loaded checkpoint, or ``None``.
+        checkpoint: Storage key of the loaded checkpoint's folder, e.g.
+            ``"mnist-demo/step-0000000500"``, or ``None``.
     """
 
     resumed: bool
@@ -110,7 +118,7 @@ class ResumeInfo:
     samples_in_epoch: int = 0
     metrics: dict[str, float] = field(default_factory=dict)
     extra: dict[str, Any] = field(default_factory=dict)
-    checkpoint: Path | None = None
+    checkpoint: str | None = None
 
 
 @dataclass
@@ -125,14 +133,19 @@ class _Tracked:
 
 
 class Checkpointer:
-    """Save and resume the full training state in a folder of checkpoints.
+    """Save and resume the full training state in a checkpoint storage.
 
     Args:
-        directory: Folder that holds the checkpoint folders. Created if missing.
+        storage: Where checkpoints live: any :class:`~k2m.storage.base.Storage`,
+            or a folder path, which means a :class:`~k2m.storage.local.LocalStorage`.
+        prefix: Folder inside the storage for this run's checkpoints, usually
+            the run name. Empty means the storage's top level.
         every_steps: :meth:`should_save` returns ``True`` every this many steps.
         keep_last: Number of most recent complete checkpoints to keep.
         platform: Recorded in each manifest: ``kaggle``, ``modal`` or ``local``.
             Phase 5 fills this in automatically.
+        scratch: Local folder for writing files before upload and after
+            download. Defaults to a new temporary folder.
 
     Raises:
         ValueError: If ``every_steps`` or ``keep_last`` is less than 1.
@@ -140,60 +153,76 @@ class Checkpointer:
 
     def __init__(
         self,
-        directory: Path | str,
+        storage: Storage | Path | str,
         *,
+        prefix: str = "",
         every_steps: int = 500,
         keep_last: int = 3,
         platform: Literal["kaggle", "modal", "local"] = "local",
+        scratch: Path | None = None,
     ) -> None:
-        """Set up the checkpoint folder; nothing is loaded until :meth:`resume_or_start`."""
+        """Set up the storage; nothing is loaded until :meth:`resume_or_start`."""
         if every_steps < 1:
             raise ValueError(f"every_steps must be at least 1, got {every_steps}")
         if keep_last < 1:
             raise ValueError(f"keep_last must be at least 1, got {keep_last}")
-        self.directory = Path(directory)
-        self.directory.mkdir(parents=True, exist_ok=True)
+        self.storage: Storage = (
+            LocalStorage(storage) if isinstance(storage, (str, Path)) else storage
+        )
+        self.prefix = validate_key(prefix, allow_empty=True)
         self.every_steps = every_steps
         self.keep_last = keep_last
         self.platform = platform
+        self.scratch = scratch or Path(tempfile.mkdtemp(prefix="k2m-scratch-"))
+        self.scratch.mkdir(parents=True, exist_ok=True)
         self._tracked: _Tracked | None = None
 
     # ----------------------------------------------------------------- finding
-    def complete_checkpoints(self) -> list[tuple[Manifest, Path]]:
-        """Return every complete checkpoint, oldest first.
+    def _folder_key(self, step: int) -> str:
+        """Storage key of the folder for ``step``, e.g. ``"mnist-demo/step-0000000500"``."""
+        return "/".join(part for part in (self.prefix, folder_name(step)) if part)
 
-        A checkpoint is complete when its folder has a valid manifest and a
-        state file of the recorded size. The checksum is verified later, when
-        the file is actually loaded.
+    def _files_by_step(self) -> dict[int, set[str]]:
+        """Group the stored files of this run by checkpoint step: ``{step: {file names}}``."""
+        groups: dict[int, set[str]] = defaultdict(set)
+        start = len(self.prefix) + 1 if self.prefix else 0
+        for key in self.storage.list(self.prefix):
+            parts = key[start:].split("/")
+            step = parse_step(parts[0])
+            if step is not None and len(parts) == 2:
+                groups[step].add(parts[1])
+        return dict(groups)
+
+    def complete_checkpoints(self) -> list[tuple[Manifest, str]]:
+        """Return every complete checkpoint of this run, oldest first.
+
+        A checkpoint is complete when its folder has a valid manifest for the
+        same step and its state file is present. The checksum is verified
+        later, when the state file is downloaded and loaded.
 
         Returns:
-            ``(manifest, folder)`` pairs sorted by step.
+            ``(manifest, folder key)`` pairs sorted by step.
         """
         found = []
-        for step, folder in self._step_folders():
-            try:
-                manifest = read_manifest(folder)
-            except CheckpointError:
+        for step, names in sorted(self._files_by_step().items()):
+            if MANIFEST_NAME not in names:
                 continue
-            state = folder / manifest.state_file
-            size_ok = state.is_file() and state.stat().st_size == manifest.size_bytes
-            if manifest.step == step and size_ok:
-                found.append((manifest, folder))
+            folder_key = self._folder_key(step)
+            local = self.scratch / folder_name(step)
+            try:
+                self.storage.get_file(f"{folder_key}/{MANIFEST_NAME}", local / MANIFEST_NAME)
+                manifest = read_manifest(local)
+            except (CheckpointError, StorageError) as exc:
+                logger.warning("ignoring checkpoint %s: %s", folder_key, exc)
+                continue
+            if manifest.step == step and manifest.state_file in names:
+                found.append((manifest, folder_key))
         return found
 
-    def latest(self) -> tuple[Manifest, Path] | None:
+    def latest(self) -> tuple[Manifest, str] | None:
         """Return the newest complete checkpoint, or ``None`` if there is none."""
         complete = self.complete_checkpoints()
         return complete[-1] if complete else None
-
-    def _step_folders(self) -> list[tuple[int, Path]]:
-        """All checkpoint-named folders as ``(step, path)``, oldest first."""
-        folders = []
-        for path in self.directory.iterdir():
-            step = parse_step(path.name)
-            if step is not None and path.is_dir():
-                folders.append((step, path))
-        return sorted(folders)
 
     # ---------------------------------------------------------------- resuming
     def resume_or_start(
@@ -230,19 +259,22 @@ class Checkpointer:
         if loader is not None:
             check_loader(loader)
         self._tracked = _Tracked(model, optimizer, scheduler, scaler, sampler)
-        for manifest, folder in reversed(self.complete_checkpoints()):
+        for manifest, folder_key in reversed(self.complete_checkpoints()):
+            path = self.scratch / folder_name(manifest.step) / manifest.state_file
             try:
-                path = folder / manifest.state_file
+                self.storage.get_file(f"{folder_key}/{manifest.state_file}", path)
                 state = load_checkpoint(path, expected_sha256=manifest.sha256)
                 extra = restore_state(
                     state, model=model, optimizer=optimizer, scheduler=scheduler, scaler=scaler
                 )
-            except (CheckpointError, ValueError, RuntimeError, KeyError) as exc:
-                logger.warning("skipping checkpoint %s: %s", folder.name, exc)
+            except (CheckpointError, StorageError, ValueError, RuntimeError, KeyError) as exc:
+                logger.warning("skipping checkpoint %s: %s", folder_key, exc)
                 continue
+            finally:
+                path.unlink(missing_ok=True)  # the state is in memory now; free the disk
             if sampler is not None:
                 sampler.resume(manifest.epoch, manifest.samples_in_epoch)
-            logger.info("resumed from %s (step %d)", folder.name, manifest.step)
+            logger.info("resumed from %s (step %d)", folder_key, manifest.step)
             return ResumeInfo(
                 resumed=True,
                 step=manifest.step,
@@ -250,9 +282,9 @@ class Checkpointer:
                 samples_in_epoch=manifest.samples_in_epoch,
                 metrics=dict(manifest.metrics),
                 extra=extra,
-                checkpoint=folder,
+                checkpoint=folder_key,
             )
-        logger.info("no usable checkpoint in %s; starting from scratch", self.directory)
+        logger.info("no usable checkpoint under %r; starting from scratch", self.prefix or "/")
         return ResumeInfo(resumed=False)
 
     # ------------------------------------------------------------------ saving
@@ -268,12 +300,13 @@ class Checkpointer:
         samples_in_epoch: int = 0,
         metrics: dict[str, float] | None = None,
         extra: dict[str, Any] | None = None,
-    ) -> Path:
+    ) -> str:
         """Save a checkpoint of the objects registered by :meth:`resume_or_start`.
 
-        Order of writes: any old manifest for this step is removed first (so a
-        re-save is never mistaken for complete half-way), then ``state.pt``,
-        then the new manifest. Old and leftover checkpoints are pruned last.
+        Order of writes: any stored manifest for this step is deleted first (so
+        a re-save is never mistaken for complete half-way), then ``state.pt`` is
+        written locally and uploaded, then the manifest. The storage is
+        committed, then old and leftover checkpoints are pruned.
 
         Args:
             step: Optimizer steps completed.
@@ -285,11 +318,12 @@ class Checkpointer:
             extra: Extra state to save and get back from :meth:`resume_or_start`.
 
         Returns:
-            The checkpoint folder.
+            The storage key of the checkpoint's folder.
 
         Raises:
             CheckpointError: If :meth:`resume_or_start` was not called first,
-                or writing fails.
+                or the state cannot be written.
+            StorageError: If uploading fails after retries.
         """
         if self._tracked is None:
             raise CheckpointError(
@@ -297,9 +331,9 @@ class Checkpointer:
                 hint="call ckpt.resume_or_start(model=..., optimizer=...) once before training",
             )
         tracked = self._tracked
-        folder = self.directory / folder_name(step)
-        folder.mkdir(parents=True, exist_ok=True)
-        (folder / MANIFEST_NAME).unlink(missing_ok=True)  # mark incomplete before rewriting
+        folder_key = self._folder_key(step)
+        local = self.scratch / folder_name(step)
+        self.storage.delete(f"{folder_key}/{MANIFEST_NAME}")  # mark incomplete before rewriting
 
         state = capture_state(
             model=tracked.model,
@@ -308,22 +342,28 @@ class Checkpointer:
             scaler=tracked.scaler,
             extra=extra,
         )
-        info = save_checkpoint(state, folder / STATE_NAME)
-        write_manifest(
-            Manifest(
-                step=step,
-                epoch=epoch,
-                samples_in_epoch=samples_in_epoch,
-                platform=self.platform,
-                size_bytes=info.size_bytes,
-                sha256=info.sha256,
-                metrics=dict(metrics or {}),
-            ),
-            folder,
-        )
-        logger.info("saved checkpoint %s", folder.name)
-        self.prune(in_progress=None)
-        return folder
+        try:
+            info = save_checkpoint(state, local / STATE_NAME)
+            write_manifest(
+                Manifest(
+                    step=step,
+                    epoch=epoch,
+                    samples_in_epoch=samples_in_epoch,
+                    platform=self.platform,
+                    size_bytes=info.size_bytes,
+                    sha256=info.sha256,
+                    metrics=dict(metrics or {}),
+                ),
+                local,
+            )
+            self.storage.put_file(local / STATE_NAME, f"{folder_key}/{STATE_NAME}")
+            self.storage.put_file(local / MANIFEST_NAME, f"{folder_key}/{MANIFEST_NAME}")
+            self.storage.commit()
+        finally:
+            shutil.rmtree(local, ignore_errors=True)  # uploaded (or failed): free the disk
+        logger.info("saved checkpoint %s", folder_key)
+        self.prune()
+        return folder_key
 
     def prune(self, *, in_progress: int | None = None) -> list[int]:
         """Delete old complete checkpoints beyond ``keep_last`` and incomplete leftovers.
@@ -334,13 +374,18 @@ class Checkpointer:
         Returns:
             The steps whose folders were deleted.
         """
+        files = self._files_by_step()
         complete = {manifest.step for manifest, _ in self.complete_checkpoints()}
-        incomplete = {step for step, _ in self._step_folders() if step not in complete}
+        incomplete = set(files) - complete
         doomed = plan_deletions(
             complete, incomplete, keep_last=self.keep_last, in_progress=in_progress
         )
         for step in doomed:
-            shutil.rmtree(self.directory / folder_name(step), ignore_errors=True)
+            folder_key = self._folder_key(step)
+            # The manifest goes first, so a partly deleted checkpoint is never "complete".
+            for name in sorted(files[step], key=lambda n: n != MANIFEST_NAME):
+                self.storage.delete(f"{folder_key}/{name}")
         if doomed:
+            self.storage.commit()
             logger.info("deleted old checkpoints: %s", ", ".join(map(str, doomed)))
         return doomed

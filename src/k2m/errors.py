@@ -38,3 +38,7 @@ class ConfigError(K2mError):
 
 class CheckpointError(K2mError):
     """A checkpoint is missing, incomplete, corrupted, or from an unsupported version."""
+
+
+class StorageError(K2mError):
+    """Checkpoint storage could not be reached, or a file in it could not be read or written."""
