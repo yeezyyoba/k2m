@@ -31,6 +31,7 @@ nav:
       - Checkpoints: modules/ckpt.md
       - Checkpoint format: checkpoint-format.md
       - Storage: modules/storage.md
+      - Runtime and Session: modules/runtime.md
   - Spike results: spikes.md
   - Architecture decisions:
       - decisions/index.md
@@ -39,6 +40,7 @@ nav:
       - decisions/0003-modal-token-via-private-kaggle-dataset.md
       - decisions/0004-checkpoint-contents-and-safe-loading.md
       - decisions/0005-storage-layer.md
+      - decisions/0006-stop-before-the-budget.md
       - Template: decisions/0000-template.md
   - Development log:
       - dev-log/index.md
@@ -46,9 +48,11 @@ nav:
       - Phase 2: dev-log/phase-2.md
       - Phase 3: dev-log/phase-3.md
       - Phase 4: dev-log/phase-4.md
+      - Phase 5: dev-log/phase-5.md
   - API reference:
       - k2m.ckpt: reference/ckpt.md
       - k2m.storage: reference/storage.md
+      - k2m.session / k2m.runtime: reference/runtime.md
       - k2m.config: reference/config.md
       - k2m.cli: reference/cli.md
       - k2m.errors / exitcodes: reference/errors.md

@@ -59,6 +59,8 @@ Checkpoints must live somewhere **both** Kaggle and Modal can reach.
 |---|---|---|---|
 | `every_steps` | integer > 0 | `500` | Save a checkpoint every this many optimizer steps. |
 | `keep_last` | integer ≥ 1 | `3` | How many recent checkpoints to keep. Older ones are deleted. |
+| `safety_margin_seconds` | number ≥ 0 | `120` | Extra time kept in reserve before a platform's time budget runs out. Training stops when what is left is less than the slowest recent step, plus the longest save, plus this margin. See the [runtime guide](modules/runtime.md). |
+| `heartbeat_seconds` | number > 0 | `60` | Write the run's progress file (`heartbeat.json`) at most this often. |
 
 ## `kaggle`
 

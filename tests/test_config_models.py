@@ -27,7 +27,9 @@ def minimal() -> dict[str, Any]:
 def test_minimal_config_gets_defaults() -> None:
     cfg = K2mConfig.model_validate(minimal())
     assert cfg.script == Path("train.py")
-    assert cfg.checkpoint == CheckpointConfig(every_steps=500, keep_last=3)
+    assert cfg.checkpoint == CheckpointConfig(
+        every_steps=500, keep_last=3, safety_margin_seconds=120.0, heartbeat_seconds=60.0
+    )
     assert cfg.kaggle == KaggleConfig()
     assert cfg.kaggle.time_budget_hours == 11.5
     assert cfg.modal == ModalConfig()

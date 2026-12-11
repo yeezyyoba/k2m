@@ -13,3 +13,4 @@ To add one, copy [`0000-template.md`](0000-template.md) to the next number and f
 | [0003](0003-modal-token-via-private-kaggle-dataset.md) | Deliver the Modal token to Kaggle through a private dataset | Accepted |
 | [0004](0004-checkpoint-contents-and-safe-loading.md) | What a checkpoint contains, and loading it safely | Accepted |
 | [0005](0005-storage-layer.md) | Checkpoints are written through a small storage interface | Accepted |
+| [0006](0006-stop-before-the-budget.md) | The training script stops itself before the time budget | Accepted |

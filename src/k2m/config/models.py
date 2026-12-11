@@ -119,10 +119,16 @@ class CheckpointConfig(_Section):
         every_steps: Save a checkpoint every this many optimizer steps.
         keep_last: Number of most recent checkpoints to keep in storage. Older
             ones are deleted. At least 1.
+        safety_margin_seconds: When a time budget applies, training stops this
+            much earlier than the measured step and save times require, to
+            absorb upload hiccups. See :mod:`k2m.runtime.guard`.
+        heartbeat_seconds: Write the progress file at most this often.
     """
 
     every_steps: int = Field(default=500, gt=0)
     keep_last: int = Field(default=3, ge=1)
+    safety_margin_seconds: float = Field(default=120.0, ge=0)
+    heartbeat_seconds: float = Field(default=60.0, gt=0)
 
 
 class KaggleConfig(_Section):
