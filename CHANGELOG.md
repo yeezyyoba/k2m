@@ -34,7 +34,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `examples/quickstart/train.py`, a complete training script that resumes after being killed.
 - Docs: checkpoint guide, checkpoint format specification, ADR-0004, Phase 3 dev log.
 - `CheckpointError`.
+- Storage (`k2m.storage`): a six-method `Storage` interface with local-folder, Modal Volume,
+  Hugging Face Hub and in-memory backends; safe key validation; retries with backoff and jitter
+  for temporary failures; `make_storage` to pick the backend from `k2m.yaml`, using the mounted
+  Volume inside Modal. `StorageError`.
+- The `Checkpointer` saves and resumes through any storage, one folder per run (`prefix`),
+  uploading the manifest last so interrupted uploads are ignored.
+- Docs: storage guide with how to add a backend, ADR-0005, Phase 4 dev log.
+- Tests that need real cloud accounts are marked `integration` and skipped unless run with
+  `pytest -m integration`.
 
 ### Changed
 
 - The `kaggle` extra now also installs `six`, which Kaggle CLI 2.2.5 imports without declaring.
+- `Checkpointer(storage, prefix=...)` takes a storage backend or a folder path; `save()` returns
+  a storage key and `ResumeInfo.checkpoint` is a key.

@@ -16,8 +16,8 @@ checkpoint and continues from the same step.
 > **Status: pre-alpha.** k2m is being built in public, phase by phase (see the
 > [roadmap](ROADMAP.md)). Today it has its configuration format and the `k2m validate`
 > command, and checkpointing that survives a killed process (try
-> [`examples/quickstart`](examples/quickstart/)). Storage, Kaggle and Modal support arrive in
-> Phases 4–8.
+> [`examples/quickstart`](examples/quickstart/)). Checkpoints can be stored in a Modal Volume or a
+> Hugging Face repository. Running on Kaggle and Modal arrives in Phases 5–8.
 
 ---
 
@@ -56,7 +56,7 @@ at most a few steps of work are lost.
 | `k2m.yaml` config with validation and clear error messages | ✅ Done |
 | `k2m --version`, `k2m validate` | ✅ Done |
 | Full-state checkpoints that resume at the same step, with identical results | ✅ Done |
-| Modal Volume and Hugging Face Hub storage | 🔜 Phase 4 |
+| Modal Volume and Hugging Face Hub storage (Modal verified against the real service) | ✅ Done |
 | Self-stop before the platform's time limit | 🔜 Phase 5 |
 | Run on Kaggle from the terminal (no browser) | 🔜 Phase 6 |
 | Run and resume on Modal, with a spending cap | 🔜 Phase 7 |
@@ -128,8 +128,10 @@ machine.
 src/k2m/
 ├── ckpt/        checkpoints: save and resume the full training state
 ├── cli/         the `k2m` command (Typer)
+├── storage/     where checkpoints live: Modal Volume, Hugging Face Hub, local folder
 ├── config/      k2m.yaml models and loader (pydantic)
 ├── errors.py    K2mError and subclasses
+├── utils/       shared helpers (retry with backoff)
 └── exitcodes.py exit-code contract shared by all components
 tests/           pytest suite (100% docstring coverage, ≥85% test coverage enforced)
 examples/        example configs and, later, example training scripts
@@ -140,6 +142,7 @@ docs/            documentation site (MkDocs), spike results, decision records, d
 ## Documentation
 
 - [Checkpoint guide](docs/modules/ckpt.md) and [checkpoint format](docs/checkpoint-format.md)
+- [Storage guide](docs/modules/storage.md)
 - [Configuration reference](docs/config.md)
 - [CLI reference](docs/cli.md)
 - [Spike results](docs/spikes.md): what was tested against the real Kaggle and Modal
