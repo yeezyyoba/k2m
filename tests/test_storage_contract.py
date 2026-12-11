@@ -7,6 +7,8 @@ marker, so they run only where credentials are available.
 
 from __future__ import annotations
 
+import os
+import uuid
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -16,15 +18,38 @@ from k2m.errors import StorageError
 from k2m.storage.base import Storage
 from k2m.storage.local import LocalStorage
 from k2m.storage.memory import MemoryStorage
+from k2m.storage.modal_volume import ModalVolumeStorage
+from tests.fake_modal import FakeVolume
+
+#: Set this to the name of a Modal Volume to run the contract against real Modal:
+#:     K2M_TEST_MODAL_VOLUME=k2m-test pytest -m integration
+REAL_MODAL_VOLUME = os.environ.get("K2M_TEST_MODAL_VOLUME")
 
 
-@pytest.fixture(params=["local", "memory"])
+@pytest.fixture(
+    params=[
+        "local",
+        "memory",
+        "modal-fake",
+        pytest.param("modal-real", marks=pytest.mark.integration),
+    ]
+)
 def storage(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Storage]:
     """Each backend under test, freshly created and empty."""
     if request.param == "local":
         yield LocalStorage(tmp_path / "store")
-    else:
+    elif request.param == "memory":
         yield MemoryStorage()
+    elif request.param == "modal-fake":
+        yield ModalVolumeStorage(FakeVolume(), root="k2m-test", sleep=lambda _: None)
+    else:
+        if not REAL_MODAL_VOLUME:
+            pytest.skip("set K2M_TEST_MODAL_VOLUME to run against a real Modal Volume")
+        # A unique folder per test, removed afterwards, so runs never interfere.
+        real = ModalVolumeStorage.from_name(REAL_MODAL_VOLUME, root=f"contract-{uuid.uuid4().hex}")
+        yield real
+        for key in real.list():
+            real.delete(key)
 
 
 @pytest.fixture
