@@ -26,6 +26,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - ADR-0002 (a run's outcome comes from a marker file) and ADR-0003 (Modal token reaches Kaggle
   through a private dataset).
 
+- Checkpointing (`k2m.ckpt`): full training state (model, optimizer, scheduler, `GradScaler`,
+  all random states), crash-safe saving, safe loading with `weights_only=True`, checksummed
+  manifests, fallback to the previous checkpoint when the newest is damaged, retention of the
+  newest N checkpoints, a `ResumableSampler` that restarts mid-epoch, and the `Checkpointer`
+  that ties them together. Warns when a `DataLoader` would make resumes inexact.
+- `examples/quickstart/train.py`, a complete training script that resumes after being killed.
+- Docs: checkpoint guide, checkpoint format specification, ADR-0004, Phase 3 dev log.
+- `CheckpointError`.
+
 ### Changed
 
 - The `kaggle` extra now also installs `six`, which Kaggle CLI 2.2.5 imports without declaring.
