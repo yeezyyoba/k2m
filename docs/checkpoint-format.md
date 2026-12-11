@@ -6,8 +6,11 @@ Architecture Decision Record.
 
 ## Layout
 
+Inside the storage, each run's checkpoints are under its prefix (the run name); a plain folder
+path with no prefix puts them at the top level.
+
 ```
-<checkpoint directory>/
+<storage>/<run name>/
     step-0000000500/
         state.pt
         manifest.json
@@ -22,21 +25,22 @@ Architecture Decision Record.
 
 ## Write order and validity
 
-1. If the folder already exists (a re-save of the same step), its `manifest.json` is deleted
-   first, marking the checkpoint unfinished.
-2. `state.pt` is written to `.state.pt.tmp-<pid>`, flushed with `fsync`, renamed to `state.pt`,
-   and the folder is flushed.
-3. `manifest.json` is written the same way.
+1. Any stored `manifest.json` for the step (a re-save) is deleted first, marking the checkpoint
+   unfinished.
+2. `state.pt` and `manifest.json` are written to a local scratch folder, each to a temporary name,
+   flushed with `fsync`, then renamed.
+3. `state.pt` is uploaded to the storage, then `manifest.json`, then the storage is committed.
+4. When an old checkpoint is pruned, its `manifest.json` is deleted first.
 
 A checkpoint is **complete** when all of these hold:
 
 - `manifest.json` exists, is valid JSON and passes validation;
 - its `step` equals the step in the folder name;
-- `state.pt` exists and its size equals `size_bytes`.
+- `state.pt` exists in the same folder.
 
-It is **usable** when, in addition, the SHA-256 of `state.pt` equals `sha256` and the file loads
-with `torch.load(weights_only=True)`. The checksum is checked only when loading, so listing
-checkpoints stays fast.
+It is **usable** when, in addition, the downloaded `state.pt` has the SHA-256 in `sha256` and loads
+with `torch.load(weights_only=True)`. Size and checksum are checked after download, so listing
+checkpoints never downloads state files.
 
 ## `manifest.json`
 

@@ -20,7 +20,9 @@ from k2m.ckpt.sampler import ResumableSampler
 sampler = ResumableSampler(len(dataset), seed=42)
 loader = DataLoader(dataset, batch_size=32, sampler=sampler, generator=torch.Generator())
 
-ckpt = Checkpointer("checkpoints", every_steps=500, keep_last=3)
+ckpt = Checkpointer("checkpoints", every_steps=500, keep_last=3)  # a local folder
+# or, in a k2m run, a remote storage with one folder per run:
+# ckpt = Checkpointer(make_storage(config.storage), prefix=config.run_name, ...)
 info = ckpt.resume_or_start(
     model=model, optimizer=optimizer, scheduler=scheduler, sampler=sampler, loader=loader
 )
@@ -90,6 +92,14 @@ Modal), the CUDA random states that fit are restored and a warning is shown.
   used, which is why keeping at least two checkpoints (`keep_last >= 2`) is recommended.
 - Checkpoints are loaded with `torch.load(weights_only=True)`, which cannot run code hidden in a
   tampered file. The price: `extra` may only hold tensors, numbers, strings, lists and dicts.
+
+## Where checkpoints are stored
+
+`Checkpointer` takes a [storage backend](storage.md) (a Modal Volume, a Hugging Face repository
+or a local folder) or simply a folder path. With `prefix`, each run keeps its checkpoints in its
+own folder, so one storage holds many runs. Files are written locally first, then uploaded with
+the manifest last; an upload cut off half-way leaves a checkpoint without a manifest, which is
+ignored ([ADR-0005](../decisions/0005-storage-layer.md)).
 
 ## Retention
 
