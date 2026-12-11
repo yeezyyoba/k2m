@@ -17,6 +17,8 @@ storage:                      # where checkpoints live (both platforms reach it)
 checkpoint:
   every_steps: 500            # save every N optimizer steps
   keep_last: 3                # older checkpoints are deleted
+  safety_margin_seconds: 120  # stop this much earlier than step and save times require
+  heartbeat_seconds: 60       # write progress for the controller at most this often
 
 kaggle:
   enabled: true
