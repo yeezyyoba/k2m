@@ -29,6 +29,12 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
+      - name: Install CPU-only PyTorch
+        # The default PyPI build bundles several GB of CUDA libraries that CI
+        # never uses. Installing the CPU build first makes `pip install` below
+        # treat torch as already satisfied.
+        run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+
       - name: Install k2m with dev dependencies
         run: pip install -e ".[dev]"
 
@@ -60,6 +66,12 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
           cache-dependency-path: pyproject.toml
+
+      - name: Install CPU-only PyTorch
+        # The default PyPI build bundles several GB of CUDA libraries that CI
+        # never uses. Installing the CPU build first makes `pip install` below
+        # treat torch as already satisfied.
+        run: pip install torch --index-url https://download.pytorch.org/whl/cpu
 
       - name: Install k2m with dev dependencies
         run: pip install -e ".[dev]"

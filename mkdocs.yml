@@ -28,18 +28,23 @@ nav:
   - Guides:
       - Configuration: config.md
       - CLI: cli.md
+      - Checkpoints: modules/ckpt.md
+      - Checkpoint format: checkpoint-format.md
   - Spike results: spikes.md
   - Architecture decisions:
       - decisions/index.md
       - decisions/0001-project-structure-and-tooling.md
       - decisions/0002-run-outcome-from-marker-file.md
       - decisions/0003-modal-token-via-private-kaggle-dataset.md
+      - decisions/0004-checkpoint-contents-and-safe-loading.md
       - Template: decisions/0000-template.md
   - Development log:
       - dev-log/index.md
       - Phase 1: dev-log/phase-1.md
       - Phase 2: dev-log/phase-2.md
+      - Phase 3: dev-log/phase-3.md
   - API reference:
+      - k2m.ckpt: reference/ckpt.md
       - k2m.config: reference/config.md
       - k2m.cli: reference/cli.md
       - k2m.errors / exitcodes: reference/errors.md
