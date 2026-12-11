@@ -16,14 +16,21 @@ import pytest
 
 from k2m.errors import StorageError
 from k2m.storage.base import Storage
+from k2m.storage.hf_hub import HfHubStorage
 from k2m.storage.local import LocalStorage
 from k2m.storage.memory import MemoryStorage
 from k2m.storage.modal_volume import ModalVolumeStorage
+from tests.fake_hf import FakeHfApi
 from tests.fake_modal import FakeVolume
 
 #: Set this to the name of a Modal Volume to run the contract against real Modal:
 #:     K2M_TEST_MODAL_VOLUME=k2m-test pytest -m integration
 REAL_MODAL_VOLUME = os.environ.get("K2M_TEST_MODAL_VOLUME")
+
+#: Set this to a Hugging Face repository you own ("owner/name") to run the
+#: contract against the real Hub (it is created private if missing):
+#:     K2M_TEST_HF_REPO=yourname/k2m-test pytest -m integration
+REAL_HF_REPO = os.environ.get("K2M_TEST_HF_REPO")
 
 
 @pytest.fixture(
@@ -31,7 +38,9 @@ REAL_MODAL_VOLUME = os.environ.get("K2M_TEST_MODAL_VOLUME")
         "local",
         "memory",
         "modal-fake",
+        "hf-fake",
         pytest.param("modal-real", marks=pytest.mark.integration),
+        pytest.param("hf-real", marks=pytest.mark.integration),
     ]
 )
 def storage(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Storage]:
@@ -42,6 +51,17 @@ def storage(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Storage]
         yield MemoryStorage()
     elif request.param == "modal-fake":
         yield ModalVolumeStorage(FakeVolume(), root="k2m-test", sleep=lambda _: None)
+    elif request.param == "hf-fake":
+        api = FakeHfApi()
+        api.create_repo("me/test", private=True, exist_ok=True, repo_type="model")
+        yield HfHubStorage(api, "me/test", root="k2m-test", sleep=lambda _: None)
+    elif request.param == "hf-real":
+        if not REAL_HF_REPO:
+            pytest.skip("set K2M_TEST_HF_REPO to run against the real Hugging Face Hub")
+        hub = HfHubStorage.from_repo(REAL_HF_REPO, root=f"contract-{uuid.uuid4().hex}")
+        yield hub
+        for key in hub.list():
+            hub.delete(key)
     else:
         if not REAL_MODAL_VOLUME:
             pytest.skip("set K2M_TEST_MODAL_VOLUME to run against a real Modal Volume")

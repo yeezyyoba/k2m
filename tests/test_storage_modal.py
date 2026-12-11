@@ -110,10 +110,18 @@ def test_from_name_without_modal_installed_explains_the_fix(
     assert info.value.hint == 'install it with: pip install "k2m[modal]"'
 
 
-def test_temporary_errors_without_modal(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setitem(sys.modules, "modal.exception", None)
-    monkeypatch.setitem(sys.modules, "modal", None)
-    assert modal_volume._temporary_errors() == (OSError,)
+@pytest.mark.parametrize(
+    ("exc", "expected"),
+    [
+        (OSError("connection reset"), True),
+        (type("ConnectionError", (Exception,), {})("x"), True),
+        (type("InternalError", (Exception,), {})("x"), True),
+        (FileNotFoundError("gone"), False),  # an OSError, but not temporary
+        (ValueError("bug"), False),
+    ],
+)
+def test_temporary_error_detection(exc: BaseException, expected: bool) -> None:
+    assert modal_volume._is_temporary(exc) is expected
 
 
 def test_a_missing_file_is_not_retried(tmp_path: Path) -> None:
