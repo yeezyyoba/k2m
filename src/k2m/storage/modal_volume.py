@@ -15,6 +15,7 @@ Measured from Kaggle in spike 4: about 14 MB/s each way.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import time
 from collections.abc import Callable
@@ -41,12 +42,28 @@ def _temporary_errors() -> tuple[type[BaseException], ...]:
 
 
 def _is_not_found(exc: BaseException) -> bool:
-    """Whether ``exc`` is Modal's "no such file or folder" error.
+    """Whether ``exc`` means "no such file or folder" in the Volume.
 
-    Matched by name so the check works without importing Modal, and with the
-    test double, whose error class has the same name.
+    Modal reports a missing path differently depending on the call. Observed
+    with Modal 1.7 against a real Volume (Phase 4 integration run):
+
+    * ``read_file``: ``FileNotFoundError`` ('path "..." does not exist');
+    * ``remove_file``: ``modal.exception.InvalidError`` ("No such file or directory.");
+    * other calls: ``modal.exception.NotFoundError``.
+
+    Types are matched by name so this works without importing Modal.
     """
-    return type(exc).__name__ == "NotFoundError"
+    if isinstance(exc, FileNotFoundError) or type(exc).__name__ == "NotFoundError":
+        return True
+    return type(exc).__name__ == "InvalidError" and "no such file" in str(exc).lower()
+
+
+class _MissingPathError(Exception):
+    """Internal: the path does not exist. Never retried, unlike network errors.
+
+    Needed because ``FileNotFoundError`` is an ``OSError``, which is otherwise
+    treated as a temporary network failure and retried.
+    """
 
 
 class ModalVolumeStorage:
@@ -134,20 +151,32 @@ class ModalVolumeStorage:
         return path
 
     def _call(self, operation: Callable[[], Any], what: str) -> Any:
-        """Run a Volume operation with retries, turning failures into ``StorageError``."""
+        """Run a Volume operation with retries, turning failures into ``StorageError``.
+
+        A "not found" answer is raised as :class:`_MissingPathError` straight away,
+        without retrying; callers decide what a missing path means.
+        """
+
+        def attempt() -> Any:
+            """One try, with "not found" separated from retryable errors."""
+            try:
+                return operation()
+            except Exception as exc:
+                if _is_not_found(exc):
+                    raise _MissingPathError(str(exc)) from exc
+                raise
+
         try:
             return retry(
-                operation,
+                attempt,
                 what=what,
                 attempts=self.attempts,
                 retry_on=self._retry_on,
                 sleep=self._sleep,
             )
-        except StorageError:
+        except (StorageError, _MissingPathError):
             raise
         except Exception as exc:
-            if _is_not_found(exc):
-                raise
             raise StorageError(f"Modal Volume: {what} failed: {exc}") from exc
 
     # ------------------------------------------------------------ interface
@@ -179,10 +208,8 @@ class ModalVolumeStorage:
 
         try:
             self._call(download, f"download {key}")
-        except Exception as exc:
-            if _is_not_found(exc):
-                raise StorageError(f"no file stored at {key}") from exc
-            raise
+        except _MissingPathError as exc:
+            raise StorageError(f"no file stored at {key}") from exc
         finally:
             tmp.unlink(missing_ok=True)
 
@@ -192,10 +219,8 @@ class ModalVolumeStorage:
         parent = remote.rsplit("/", 1)[0] or "/"
         try:
             entries = self._call(lambda: self.volume.listdir(parent), f"check {key}")
-        except Exception as exc:
-            if _is_not_found(exc):
-                return False
-            raise
+        except _MissingPathError:
+            return False
         return any("/" + entry.path.lstrip("/") == remote and _is_file(entry) for entry in entries)
 
     def list(self, prefix: str = "") -> list[str]:
@@ -206,21 +231,16 @@ class ModalVolumeStorage:
                 lambda: self.volume.listdir(self._remote(prefix, folder=True), recursive=True),
                 f"list {prefix or '(everything)'}",
             )
-        except Exception as exc:
-            if _is_not_found(exc):
-                return []
-            raise
+        except _MissingPathError:
+            return []
         keys = [self._key(entry.path) for entry in entries if _is_file(entry)]
         return sorted(key for key in keys if under_prefix(key, prefix))
 
     def delete(self, key: str) -> None:
         """Delete ``key``; a missing key is not an error."""
         remote = self._remote(key)
-        try:
+        with contextlib.suppress(_MissingPathError):  # already gone: deleting is idempotent
             self._call(lambda: self.volume.remove_file(remote), f"delete {key}")
-        except Exception as exc:
-            if not _is_not_found(exc):
-                raise
 
     def commit(self) -> None:
         """Nothing to do: each ``batch_upload`` commits when it closes."""

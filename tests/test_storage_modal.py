@@ -114,3 +114,25 @@ def test_temporary_errors_without_modal(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setitem(sys.modules, "modal.exception", None)
     monkeypatch.setitem(sys.modules, "modal", None)
     assert modal_volume._temporary_errors() == (OSError,)
+
+
+def test_a_missing_file_is_not_retried(tmp_path: Path) -> None:
+    storage, volume, waits = make()
+    with pytest.raises(StorageError, match="no file stored at nope"):
+        storage.get_file("nope", tmp_path / "out")
+    assert waits == []  # FileNotFoundError is an OSError, but must not be retried
+    assert volume.calls == 1
+
+
+@pytest.mark.parametrize(
+    ("exc", "expected"),
+    [
+        (FileNotFoundError("gone"), True),
+        (type("NotFoundError", (Exception,), {})("x"), True),
+        (type("InvalidError", (Exception,), {})("No such file or directory."), True),
+        (type("InvalidError", (Exception,), {})("Read-only Volume"), False),
+        (OSError("connection reset"), False),
+    ],
+)
+def test_not_found_detection(exc: BaseException, expected: bool) -> None:
+    assert modal_volume._is_not_found(exc) is expected
