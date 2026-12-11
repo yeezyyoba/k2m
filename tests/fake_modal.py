@@ -1,9 +1,13 @@
 """A stand-in for ``modal.Volume`` so the Modal backend can be tested without an account.
 
-It copies the behaviour k2m relies on, as observed in spikes 4 and 6:
-``listdir`` returns paths without a leading slash, missing paths raise an
-error named ``NotFoundError``, and a ``batch_upload`` becomes visible only
-when the batch closes without an error.
+It copies the behaviour k2m relies on, as observed against a real Volume
+(spikes 4 and 6, and the Phase 4 integration run):
+
+* ``listdir`` returns paths without a leading slash;
+* a ``batch_upload`` becomes visible only when the batch closes without error;
+* a missing path is reported differently per call: ``read_file`` raises
+  ``FileNotFoundError``, ``remove_file`` raises ``InvalidError("No such file or
+  directory.")``, and ``listdir`` raises ``NotFoundError``.
 """
 
 from __future__ import annotations
@@ -17,6 +21,10 @@ FILE, DIRECTORY = 1, 2
 
 class NotFoundError(Exception):
     """Same name as ``modal.exception.NotFoundError``, which is how k2m recognises it."""
+
+
+class InvalidError(Exception):
+    """Same name as ``modal.exception.InvalidError``, raised by ``remove_file``."""
 
 
 class _Batch:
@@ -78,7 +86,7 @@ class FakeVolume:
         self._maybe_fail()
         data = self.files.get(path.strip("/"))
         if data is None:
-            raise NotFoundError(path)
+            raise FileNotFoundError(f'path "{path}" does not exist')
         for i in range(0, len(data), 4):
             yield data[i : i + 4]
 
@@ -103,4 +111,4 @@ class FakeVolume:
         """Delete a file."""
         self._maybe_fail()
         if self.files.pop(path.strip("/"), None) is None:
-            raise NotFoundError(path)
+            raise InvalidError("No such file or directory.")
