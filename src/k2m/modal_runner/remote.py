@@ -60,6 +60,8 @@ def build_env(launch: dict[str, Any], project: Path, now: float) -> dict[str, st
     env["K2M_PLATFORM"] = "modal"
     # At least one second: the guard then stops after the first step and saves.
     env["K2M_TIME_BUDGET_SECONDS"] = f"{max(1.0, launch['deadline_unix'] - now):.1f}"
+    if launch.get("attempt_id"):
+        env["K2M_ATTEMPT_ID"] = launch["attempt_id"]
     if launch.get("ckpt_mount"):
         env["K2M_MODAL_VOLUME_MOUNT"] = launch["ckpt_mount"]
     if launch.get("data_dir"):
