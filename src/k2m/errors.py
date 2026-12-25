@@ -57,3 +57,17 @@ class KaggleError(K2mError):
         """Store the message, hint and kind."""
         super().__init__(message, hint=hint)
         self.kind = kind
+
+
+class ModalError(K2mError):
+    """Modal is not set up, refused the request, or reported a problem.
+
+    Attributes:
+        kind: What went wrong: ``missing_sdk``, ``auth``, ``payment``, ``build``,
+            ``network``, ``not_found``, ``spend_cap``, ``already_running`` or ``other``.
+    """
+
+    def __init__(self, message: str, *, hint: str | None = None, kind: str = "other") -> None:
+        """Store the message, hint and kind."""
+        super().__init__(message, hint=hint)
+        self.kind = kind

@@ -164,7 +164,13 @@ class ModalConfig(_Section):
     """Settings for the Modal part of a run.
 
     Attributes:
-        gpu: Modal GPU type, for example ``T4``, ``L4``, ``A10G``, ``A100``.
+        gpu: Modal GPU type, for example ``T4``, ``L4``, ``A10``, ``A100``, or
+            ``none`` for CPU only (works without a payment method on Modal).
+            ``"A100:2"`` asks for two.
+        cpu: CPU cores for the container (one core is two vCPUs).
+        memory_gb: Memory for the container, in GiB.
+        gpu_usd_per_hour: Price of one GPU, if it is not in k2m's price table or
+            has changed. See :mod:`k2m.modal_runner.cost`.
         time_budget_hours: Stop and resume in a fresh call after this many
             hours. Kept below Modal's 24-hour cap per function call.
         spend_cap_usd: k2m stops the run (after a checkpoint) before the
@@ -172,6 +178,9 @@ class ModalConfig(_Section):
     """
 
     gpu: str = "L4"
+    cpu: float = Field(default=2.0, ge=0.125, le=64)
+    memory_gb: float = Field(default=16.0, ge=0.5, le=336)
+    gpu_usd_per_hour: float | None = Field(default=None, gt=0)
     time_budget_hours: float = Field(default=23.5, gt=0, le=MODAL_MAX_HOURS)
     spend_cap_usd: float = Field(default=25.0, gt=0)
 
