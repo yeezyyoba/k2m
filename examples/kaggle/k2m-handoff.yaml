@@ -1,0 +1,23 @@
+# The same run with a 20-second Kaggle budget, to see a handoff:
+#
+#   k2m kaggle run -c examples/kaggle/k2m-handoff.yaml   # expect: HANDOFF (exit code 75)
+#
+# Run it again and it continues from the handoff checkpoint (another HANDOFF),
+# until training finishes and the result is COMPLETE.
+run_name: kaggle-quickstart-handoff
+script: train.py
+
+storage:
+  backend: modal_volume
+  volume: k2m-examples
+
+checkpoint:
+  every_steps: 50
+  keep_last: 2
+  safety_margin_seconds: 2
+  heartbeat_seconds: 10
+
+kaggle:
+  username: eyobnebyou      # change to your Kaggle username
+  accelerator: none
+  time_budget_hours: 0.0056  # about 20 seconds of training

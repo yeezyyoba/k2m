@@ -1,0 +1,21 @@
+# Runs examples/kaggle/train.py on Kaggle (CPU, so it starts quickly) with
+# checkpoints in the Modal Volume "k2m-examples" (created on first use).
+#
+#   k2m kaggle secrets -c examples/kaggle/k2m.yaml   # once: token for Kaggle
+#   k2m kaggle run -c examples/kaggle/k2m.yaml       # expect: COMPLETE
+run_name: kaggle-quickstart
+script: train.py
+
+storage:
+  backend: modal_volume
+  volume: k2m-examples
+
+checkpoint:
+  every_steps: 50
+  keep_last: 2
+  safety_margin_seconds: 10
+  heartbeat_seconds: 10
+
+kaggle:
+  username: eyobnebyou      # change to your Kaggle username
+  accelerator: none         # gpu works too, but GPU runs can wait long in Kaggle's queue
