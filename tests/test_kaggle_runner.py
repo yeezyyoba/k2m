@@ -20,6 +20,7 @@ from typer.testing import CliRunner
 from k2m.ckpt.manager import Checkpointer
 from k2m.cli import kaggle_cmd
 from k2m.cli.app import app
+from k2m.cli.live import LiveWait
 from k2m.config.loader import load_config
 from k2m.errors import KaggleError, StorageError
 from k2m.kaggle.cli import CliResult, KaggleCli
@@ -466,10 +467,10 @@ def test_live_wait_redraws_and_starts_the_log_once(monkeypatch: pytest.MonkeyPat
             updates.append(text)
 
     started: list[bool] = []
-    live = kaggle_cmd._LiveWait(FakeStatus(), lambda: started.append(True))  # type: ignore[arg-type]
+    live = LiveWait(FakeStatus(), "Kaggle", lambda: started.append(True))  # type: ignore[arg-type]
     live.on_event(Event("warning", "storage is slow"))
-    live.on_event(Event("state", "Kaggle: running", KernelState.RUNNING))
-    live.on_event(Event("state", "Kaggle: running", KernelState.RUNNING))
+    live.on_event(Event("state", "Kaggle: running", "running"))
+    live.on_event(Event("state", "Kaggle: running", "running"))
     assert started == [True]
     live.sleep(0.05)
     assert updates and "Kaggle: [bold]running[/]" in updates[0]

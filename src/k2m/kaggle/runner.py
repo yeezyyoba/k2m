@@ -25,7 +25,6 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from k2m.ckpt.manager import Checkpointer
 from k2m.config.models import K2mConfig
 from k2m.errors import K2mError, KaggleError
 from k2m.kaggle.auth import check_access, find_credentials, find_username
@@ -43,30 +42,17 @@ from k2m.kaggle.status import (
     decide_outcome,
     wait_until_stopped,
 )
-from k2m.runtime.marker import RunMarker, read_marker
+from k2m.runs import Event, read_run_state
+from k2m.runtime.marker import RunMarker
 from k2m.storage.base import Storage
 from k2m.storage.factory import make_storage
+
+__all__ = ["Event", "KaggleRun", "KaggleRunner"]
 
 logger = logging.getLogger(__name__)
 
 #: Working folder, relative to the project folder.
 WORK_DIR = Path(".k2m") / "kaggle"
-
-
-@dataclass(frozen=True)
-class Event:
-    """One step of progress.
-
-    Attributes:
-        kind: ``step`` (something k2m did), ``state`` (Kaggle's state changed),
-            ``warning`` or ``info``.
-        message: One line for the person running k2m.
-        state: The new state, for ``state`` events.
-    """
-
-    kind: str
-    message: str
-    state: KernelState | None = None
 
 
 @dataclass
@@ -145,7 +131,7 @@ class KaggleRunner:
             self._cli = KaggleCli()
         return self._cli
 
-    def _emit(self, kind: str, message: str, state: KernelState | None = None) -> None:
+    def _emit(self, kind: str, message: str, state: str | None = None) -> None:
         """Send an event to ``on_event`` and the log."""
         logger.info(message)
         self.on_event(Event(kind, message, state))
@@ -229,7 +215,7 @@ class KaggleRunner:
             self.cli,
             run.kernel_id,
             poll=self.poll,
-            on_change=lambda state: self._emit("state", f"Kaggle: {state.value}", state),
+            on_change=lambda state: self._emit("state", f"Kaggle: {state.value}", state.value),
             on_tick=on_tick,
             sleep=self.sleep,
         )
@@ -266,16 +252,10 @@ class KaggleRunner:
         try:
             storage = self._storage or make_storage(self.config.storage, environ=self.environ)
             self._storage = storage
-            marker = read_marker(storage, self.config.run_name)
-            checkpointer = Checkpointer(
-                storage, prefix=self.config.run_name, scratch=self.work_dir / "scratch"
+            return read_run_state(
+                storage, self.config.run_name, self.work_dir / "scratch", since_unix
             )
-            newest = checkpointer.latest()
         except (K2mError, ImportError, OSError) as exc:
             message = exc.message if isinstance(exc, K2mError) else str(exc)
             self._emit("warning", f"could not read checkpoint storage: {message}")
             return None, None
-        step = None
-        if newest is not None and newest[0].created_unix >= since_unix:
-            step = newest[0].step
-        return marker, step
