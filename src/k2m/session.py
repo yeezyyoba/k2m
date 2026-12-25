@@ -74,6 +74,10 @@ KAGGLE_WORKING = Path("/kaggle/working")
 #: Environment variable that replaces :data:`KAGGLE_WORKING`; k2m's Kaggle entry
 #: code sets it, and tests use it to run the Kaggle path on any machine.
 KAGGLE_WORKING_ENV = "K2M_KAGGLE_WORKING"
+#: Environment variable with this run's time budget in seconds, replacing the one
+#: in ``k2m.yaml``. k2m's Modal code sets it to what the spending cap and the time
+#: already used leave over (ADR-0008).
+TIME_BUDGET_ENV = "K2M_TIME_BUDGET_SECONDS"
 
 
 class Session:
@@ -157,11 +161,12 @@ class Session:
             "modal": config.modal.time_budget_hours,
             "local": None,
         }[platform]
-        guard = TimeGuard.for_platform(
-            platform,
-            budget_hours=budget,
-            margin_seconds=config.checkpoint.safety_margin_seconds,
-        )
+        margin = config.checkpoint.safety_margin_seconds
+        limit = (os.environ if environ is None else environ).get(TIME_BUDGET_ENV)
+        if limit:
+            guard = TimeGuard(float(limit), margin_seconds=margin)
+        else:
+            guard = TimeGuard.for_platform(platform, budget_hours=budget, margin_seconds=margin)
         store = storage if storage is not None else make_storage(config.storage, environ=environ)
         checkpointer = Checkpointer(
             store,
