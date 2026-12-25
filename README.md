@@ -19,7 +19,7 @@ checkpoint and continues from the same step.
 > [`examples/quickstart`](examples/quickstart/)). Checkpoints can be stored in a Modal Volume or a
 > Hugging Face repository, and a training script stops itself cleanly before its time budget runs
 > out. `k2m kaggle run` (hidden while in testing) runs a project on Kaggle and reports how it
-> ended. Modal and automatic failover arrive in Phases 7–8.
+> ended, and `k2m modal run` continues it on Modal. Automatic failover arrives in Phase 8.
 
 ---
 
@@ -61,7 +61,7 @@ at most a few steps of work are lost.
 | Modal Volume and Hugging Face Hub storage (Modal verified against the real service) | ✅ Done |
 | Self-stop before the platform's time limit, and clean stop on SIGTERM / Ctrl+C | ✅ Done |
 | Run on Kaggle from the terminal (no browser) | ✅ Done (`k2m kaggle run`, hidden until Phase 8) |
-| Run and resume on Modal, with a spending cap | 🔜 Phase 7 |
+| Run and resume on Modal, with a spending cap | ✅ Done (`k2m modal run`, hidden until Phase 8) |
 | Automatic Kaggle → Modal failover | 🔜 Phase 8 |
 | `pip install k2m` | 🔜 Phase 10 |
 
@@ -132,6 +132,7 @@ src/k2m/
 ├── ckpt/        checkpoints: save and resume the full training state
 ├── runtime/     platform detection, time budget, stop signals, heartbeat, exit marker
 ├── kaggle/      run on Kaggle: credentials, packing, push, follow, outcome
+├── modal_runner/  run on Modal: cost and cap, data, image, launch, follow, outcome
 ├── cli/         the `k2m` command (Typer)
 ├── storage/     where checkpoints live: Modal Volume, Hugging Face Hub, local folder
 ├── config/      k2m.yaml models and loader (pydantic)
@@ -150,6 +151,7 @@ docs/            documentation site (MkDocs), spike results, decision records, d
 - [Storage guide](docs/modules/storage.md)
 - [Runtime guide](docs/modules/runtime.md): the `Session`, time budgets, stop signals, the exit marker
 - [Kaggle guide](docs/modules/kaggle.md): running on Kaggle from the terminal
+- [Modal guide](docs/modules/modal.md): running on Modal, and the spending cap
 - [Configuration reference](docs/config.md)
 - [CLI reference](docs/cli.md)
 - [Spike results](docs/spikes.md): what was tested against the real Kaggle and Modal

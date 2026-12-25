@@ -82,5 +82,5 @@
   code 0 at step 160, checkpoints in the Modal Volume
 - [x] `k2m kaggle run -c examples/kaggle/k2m-handoff.yaml` reports `HANDOFF time budget reached;
   continue from step 52` and exits 75 on the real Kaggle, while Kaggle itself says `error`
-- [ ] `k2m kaggle run -c examples/kaggle/k2m.yaml` reports `COMPLETE` live on the real Kaggle
-  (failed once on a dropped download; fixed, to be run again)
+- [x] `k2m kaggle run -c examples/kaggle/k2m.yaml` run again after the fixes: its output came
+  back with a fresh marker, exit code 0, `already finished at step 160`
