@@ -19,3 +19,9 @@ checkpoint:
 kaggle:
   username: eyobnebyou      # change to your Kaggle username
   accelerator: none         # gpu works too, but GPU runs can wait long in Kaggle's queue
+
+modal:
+  gpu: none                 # CPU: enough here, and needs no payment method on Modal
+  cpu: 1
+  memory_gb: 2
+  spend_cap_usd: 1
