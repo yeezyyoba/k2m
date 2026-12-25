@@ -16,10 +16,8 @@ storage, so the ``Session`` resumes from them.
 
 from __future__ import annotations
 
-import json
 import logging
 import os
-import tempfile
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -45,8 +43,9 @@ from k2m.runs import (
     outcome_from_marker,
     read_run_state,
 )
-from k2m.runtime.heartbeat import HEARTBEAT_NAME
+from k2m.runtime.heartbeat import read_step
 from k2m.runtime.marker import RunMarker
+from k2m.runtime.owner import claim, new_attempt_id
 from k2m.storage.base import Storage
 from k2m.storage.factory import make_storage
 
@@ -143,6 +142,7 @@ def decide_modal_outcome(
         OutcomeKind.K2M_ERROR,
         ExitCode.K2M_ERROR,
         f"{end.message}, before it wrote a marker or a checkpoint",
+        retryable=True,
     )
 
 
@@ -210,8 +210,11 @@ class ModalRunner:
         return self._storage
 
     # -------------------------------------------------------------- start
-    def prepare(self) -> Prepared:
+    def prepare(self, *, with_data: bool = True) -> Prepared:
         """Check everything, copy the data and pack the project, without starting anything.
+
+        Args:
+            with_data: Copy the training data; ``False`` for a check only.
 
         Raises:
             K2mError: The first problem found, with a hint.
@@ -233,7 +236,7 @@ class ModalRunner:
         )
 
         data_volume, data_dir = None, None
-        folder = local_data(config, self.project_dir, self.make_cli)
+        folder = local_data(config, self.project_dir, self.make_cli) if with_data else None
         if folder is not None:
             name = data_volume_name(config.run_name)
             data_volume = self.sdk.Volume.from_name(name, create_if_missing=True)
@@ -289,22 +292,42 @@ class ModalRunner:
             last.call_id, last.budget_seconds if end.seconds is None else end.seconds
         )
 
-    def start(self, prepared: Prepared) -> ModalRun:
-        """Deploy the app and start the training call."""
-        packages = [str(p) for p in prepared.launch["packages"]]
-        requirements = prepared.launch["requirements"]
+    def check(self) -> None:
+        """Find out now whether this run could start on Modal, without starting it.
+
+        Does everything :meth:`prepare` and :meth:`start` do except copying the data
+        and starting the call. Deploying is the real test: Modal only then says that
+        a payment method is missing or a package cannot be installed. It also builds
+        the image, so a later handoff starts within seconds.
+
+        Raises:
+            K2mError: The first problem found, with a hint.
+        """
+        self._deploy(self.prepare(with_data=False))
+        self._emit("step", "Modal is ready to take over")
+
+    def _deploy(self, prepared: Prepared) -> Any:
+        """Create or update the run's app and return its function."""
         self._emit("info", "building the image if needed (the first time takes a few minutes)")
-        function = self.launcher.deploy(
-            packages=packages,
+        requirements = prepared.launch["requirements"]
+        return self.launcher.deploy(
+            packages=[str(p) for p in prepared.launch["packages"]],
             requirements=self.project_dir / requirements if requirements else None,
             budget_seconds=prepared.budget.seconds,
             data_volume=prepared.data_volume,
             secrets=prepared.secrets,
             show_build=self.show_build,
         )
+
+    def start(self, prepared: Prepared) -> ModalRun:
+        """Deploy the app, take the run over (:mod:`k2m.runtime.owner`) and start the call."""
+        function = self._deploy(prepared)
+        attempt_id = new_attempt_id()
+        claim(self.storage, self.config.run_name, attempt_id, "modal")
         now = self.clock()
         launch = {
             **prepared.launch,
+            "attempt_id": attempt_id,
             "launched_unix": now,
             "deadline_unix": now + prepared.budget.seconds,
         }
@@ -340,31 +363,36 @@ class ModalRunner:
             )
         return ModalRun(last, self.launcher.dashboard_url(last.call_id))
 
+    def find_run(self, call_id: str) -> ModalRun:
+        """A call of this run by its ID, to follow it again.
+
+        Raises:
+            ModalError: ``not_found`` if the ledger does not have it.
+        """
+        for call in self.ledger.calls:
+            if call.call_id == call_id:
+                return ModalRun(call, self.launcher.dashboard_url(call_id))
+        raise ModalError(
+            f"{self.ledger.path} does not know the Modal call {call_id}", kind="not_found"
+        )
+
     def progress(self, run: ModalRun) -> Progress:
         """The call's latest step and estimated cost; never raises."""
         now = self.clock()
         others = sum(c.usd for c in self.ledger.calls if c.call_id != run.call.call_id)
         seconds = max(0.0, now - run.call.launched_unix)
         return Progress(
-            step=self._heartbeat_step(run.call.launched_unix),
+            step=self._step(run.call.launched_unix),
             seconds=seconds,
             usd=others + min(seconds, run.call.budget_seconds) * run.call.usd_per_second,
             cap_usd=self.config.modal.spend_cap_usd,
         )
 
-    def _heartbeat_step(self, since_unix: float) -> int | None:
-        """The step in ``heartbeat.json``, if it was written since ``since_unix``."""
-        key = f"{self.config.run_name}/{HEARTBEAT_NAME}"
+    def _step(self, since_unix: float) -> int | None:
+        """The latest step in the heartbeat, or ``None`` if storage cannot say."""
         try:
-            if not self.storage.exists(key):
-                return None
-            with tempfile.TemporaryDirectory(prefix="k2m-heartbeat-") as tmp:
-                path = Path(tmp) / HEARTBEAT_NAME
-                self.storage.get_file(key, path)
-                beat = json.loads(path.read_text(encoding="utf-8"))
-            return int(beat["step"]) if beat["updated_unix"] >= since_unix else None
-        except (K2mError, ImportError, OSError, ValueError, KeyError, TypeError) as exc:
-            logger.debug("could not read the heartbeat: %s", exc)
+            return read_step(self.storage, self.config.run_name, since_unix)
+        except (K2mError, ImportError):
             return None
 
     def wait(

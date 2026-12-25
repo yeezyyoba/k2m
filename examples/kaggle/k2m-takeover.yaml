@@ -1,0 +1,31 @@
+# Two platforms with the same run: the newest one wins. Start on Kaggle without waiting, then
+# start the same run on Modal straight away:
+#
+#   k2m kaggle run --no-wait -c examples/kaggle/k2m-takeover.yaml
+#   k2m modal run -c examples/kaggle/k2m-takeover.yaml      # expect: COMPLETE
+#
+# The Kaggle kernel sees that Modal has the run and stops without saving. Its log ends with
+# "train.py exited with code 77". This is what protects the checkpoints when Kaggle starts a
+# queued kernel after k2m has moved to Modal.
+run_name: takeover-demo
+script: train.py
+
+storage:
+  backend: modal_volume
+  volume: k2m-examples
+
+checkpoint:
+  every_steps: 50
+  keep_last: 2
+  safety_margin_seconds: 2
+  heartbeat_seconds: 10
+
+kaggle:
+  username: eyobnebyou      # change to your Kaggle username
+  accelerator: none
+
+modal:
+  gpu: none                 # CPU: enough here, and needs no payment method on Modal
+  cpu: 1
+  memory_gb: 2
+  spend_cap_usd: 1

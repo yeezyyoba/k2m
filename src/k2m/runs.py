@@ -53,12 +53,16 @@ class Outcome:
         exit_code: The k2m exit code for this outcome (0, 1, 2 or 75).
         message: One line for the person running k2m.
         resume_step: Step the next run continues from, for a handoff.
+        retryable: For ``K2M_ERROR``: the platform lost the run for no known
+            reason, so trying again may work. ``False`` when the same thing would
+            happen again, such as a package that cannot be installed.
     """
 
     kind: OutcomeKind
     exit_code: int
     message: str
     resume_step: int | None = None
+    retryable: bool = False
 
 
 def choose_marker(
@@ -106,6 +110,10 @@ def outcome_from_marker(marker: RunMarker, latest_step: int | None) -> Outcome:
         )
     if marker.exit_code == ExitCode.K2M_ERROR:
         return Outcome(OutcomeKind.K2M_ERROR, ExitCode.K2M_ERROR, marker.message or "k2m error")
+    if marker.exit_code == ExitCode.SUPERSEDED:
+        return Outcome(
+            OutcomeKind.K2M_ERROR, ExitCode.K2M_ERROR, "a newer attempt has taken this run over"
+        )
     detail = f": {marker.message}" if marker.message else ""
     return Outcome(
         OutcomeKind.USER_ERROR,

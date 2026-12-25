@@ -40,10 +40,12 @@ from k2m.kaggle.status import (
     Outcome,
     choose_marker,
     decide_outcome,
+    describe,
     wait_until_stopped,
 )
 from k2m.runs import Event, read_run_state
 from k2m.runtime.marker import RunMarker
+from k2m.runtime.owner import claim, new_attempt_id
 from k2m.storage.base import Storage
 from k2m.storage.factory import make_storage
 
@@ -94,6 +96,7 @@ class KaggleRunner:
         on_event: Receives progress events.
         poll: Seconds between status checks.
         sleep: Waits between checks; tests pass a fake.
+        clock: The current time; tests pass a fake.
     """
 
     def __init__(
@@ -108,6 +111,7 @@ class KaggleRunner:
         on_event: Callable[[Event], None] | None = None,
         poll: float = 15.0,
         sleep: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.time,
     ) -> None:
         """Store the settings; nothing is contacted until :meth:`run` or :meth:`prepare`."""
         self.config = config
@@ -121,6 +125,8 @@ class KaggleRunner:
         self.on_event = on_event or (lambda event: None)
         self.poll = poll
         self.sleep = sleep
+        self.clock = clock
+        self.attempt_id = ""
         self.username: str | None = None
 
     # ------------------------------------------------------------ helpers
@@ -135,6 +141,13 @@ class KaggleRunner:
         """Send an event to ``on_event`` and the log."""
         logger.info(message)
         self.on_event(Event(kind, message, state))
+
+    @property
+    def storage(self) -> Storage:
+        """Checkpoint storage, connected on first use."""
+        if self._storage is None:
+            self._storage = make_storage(self.config.storage, environ=self.environ)
+        return self._storage
 
     # -------------------------------------------------------------- steps
     def prepare(self) -> tuple[Path, str]:
@@ -169,6 +182,7 @@ class KaggleRunner:
         launch = build_launch(
             config, self.config_path, data_dataset=data_ref, needs_secrets=bool(needed)
         )
+        self.attempt_id = launch["attempt_id"] = new_attempt_id()
         self._emit(
             "step",
             f"packed {len(bundle.files)} files ({len(bundle.data) / 1024:.0f} KB, "
@@ -187,10 +201,11 @@ class KaggleRunner:
         return folder, str(metadata["id"])
 
     def push(self, folder: Path, kernel_id: str) -> KaggleRun:
-        """Push the kernel folder and start the run."""
+        """Take the run over (:mod:`k2m.runtime.owner`), then push the kernel and start it."""
+        claim(self.storage, self.config.run_name, self.attempt_id, "kaggle")
         # Taken before the push: markers and checkpoints written after this moment
         # belong to this run (the kernel cannot start before it is pushed).
-        started = time.time()
+        started = self.clock()
         result: PushResult = push(
             self.cli,
             folder,
@@ -209,17 +224,26 @@ class KaggleRunner:
         run: KaggleRun,
         *,
         on_tick: Callable[[KernelState], None] | None = None,
+        give_up: Callable[[KernelState], bool] | None = None,
     ) -> KaggleRun:
-        """Follow the run until it stops, then collect its output and decide the outcome."""
+        """Follow the run until it stops, then collect its output and decide the outcome.
+
+        Args:
+            run: From :meth:`push`.
+            on_tick: Called with the state after every check.
+            give_up: See :func:`~k2m.kaggle.status.wait_until_stopped`. If it ends
+                the wait, the run is returned without an outcome.
+        """
         run.state = wait_until_stopped(
             self.cli,
             run.kernel_id,
             poll=self.poll,
-            on_change=lambda state: self._emit("state", f"Kaggle: {state.value}", state.value),
+            on_change=lambda state: self._emit("state", f"Kaggle: {describe(state)}", state.value),
             on_tick=on_tick,
             sleep=self.sleep,
+            give_up=give_up,
         )
-        return self.collect(run)
+        return self.collect(run) if run.state.stopped else run
 
     def collect(self, run: KaggleRun) -> KaggleRun:
         """Download output, read markers and checkpoints, and decide the outcome."""
@@ -250,10 +274,8 @@ class KaggleRunner:
         from the marker in the downloaded output.
         """
         try:
-            storage = self._storage or make_storage(self.config.storage, environ=self.environ)
-            self._storage = storage
             return read_run_state(
-                storage, self.config.run_name, self.work_dir / "scratch", since_unix
+                self.storage, self.config.run_name, self.work_dir / "scratch", since_unix
             )
         except (K2mError, ImportError, OSError) as exc:
             message = exc.message if isinstance(exc, K2mError) else str(exc)

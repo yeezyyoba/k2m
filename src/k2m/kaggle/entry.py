@@ -38,7 +38,14 @@ SECRETS_FILE = "k2m_secrets.json"
 #: Folder inside the bundle that holds k2m's own source.
 K2M_SOURCE_DIR = "_k2m_src"
 #: Exit codes the k2m runtime uses, and the marker reason for each (k2m.exitcodes).
-REASONS = {0: "finished", 1: "error", 2: "k2m_error", 75: "budget_reached", 76: "interrupted"}
+REASONS = {
+    0: "finished",
+    1: "error",
+    2: "k2m_error",
+    75: "budget_reached",
+    76: "interrupted",
+    77: "superseded",
+}
 K2M_SETUP_FAILED = 2
 
 
@@ -207,6 +214,8 @@ def main(launch: dict[str, Any], bundle: str) -> int:
         )
         env["K2M_CONFIG"] = str(project / launch["config"])
         env["K2M_KAGGLE_WORKING"] = str(working)  # where the Session copies its marker
+        if launch.get("attempt_id"):
+            env["K2M_ATTEMPT_ID"] = launch["attempt_id"]
         data = launch.get("data_dataset")
         if data:
             folder = find_path(input_root, data.split("/")[-1], want_dir=True)

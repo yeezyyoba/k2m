@@ -144,12 +144,15 @@ class KaggleConfig(_Section):
         accelerator: ``gpu`` or ``none`` (CPU only).
         time_budget_hours: Stop and hand off after this many hours. Kept below
             Kaggle's 12-hour cap so there is time to save a final checkpoint.
+        queue_timeout_minutes: ``k2m run`` moves to Modal when Kaggle has not
+            started the run after this many minutes.
     """
 
     enabled: bool = True
     username: str | None = None
     accelerator: Literal["gpu", "none"] = "gpu"
     time_budget_hours: float = Field(default=11.5, gt=0, le=KAGGLE_MAX_HOURS)
+    queue_timeout_minutes: float = Field(default=30.0, gt=0, le=24 * 60)
 
     @field_validator("username")
     @classmethod

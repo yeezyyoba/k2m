@@ -16,3 +16,4 @@ To add one, copy [`0000-template.md`](0000-template.md) to the next number and f
 | [0006](0006-stop-before-the-budget.md) | The training script stops itself before the time budget | Accepted |
 | [0007](0007-code-travels-inside-the-kernel-script.md) | The project's code travels inside the kernel script | Accepted |
 | [0008](0008-detached-modal-calls-with-a-deadline.md) | Modal calls are detached, and the spending cap is a deadline inside them | Accepted |
+| [0009](0009-newest-attempt-owns-the-run.md) | The newest attempt owns the run | Accepted |

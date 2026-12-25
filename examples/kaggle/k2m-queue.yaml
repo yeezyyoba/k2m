@@ -1,0 +1,31 @@
+# What happens when Kaggle keeps a run in its queue. The limit here is under a second, so if the
+# kernel is still queued when k2m first looks, k2m trains on Modal instead:
+#
+#   k2m run -c examples/kaggle/k2m-queue.yaml      # expect: COMPLETE
+#
+# Kaggle sometimes starts a kernel at once. Then there is no queue to give up on, and the run
+# correctly finishes on Kaggle. To see a Kaggle kernel give way to Modal every time, use
+# k2m-takeover.yaml.
+run_name: queue-demo
+script: train.py
+
+storage:
+  backend: modal_volume
+  volume: k2m-examples
+
+checkpoint:
+  every_steps: 50
+  keep_last: 2
+  safety_margin_seconds: 2
+  heartbeat_seconds: 10
+
+kaggle:
+  username: eyobnebyou      # change to your Kaggle username
+  accelerator: none
+  queue_timeout_minutes: 0.01
+
+modal:
+  gpu: none                 # CPU: enough here, and needs no payment method on Modal
+  cpu: 1
+  memory_gb: 2
+  spend_cap_usd: 1

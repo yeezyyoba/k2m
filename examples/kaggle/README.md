@@ -44,7 +44,29 @@ k2m modal run -c examples/kaggle/k2m-handoff.yaml; echo $?
 ```
 
 The log starts with `"resumed_from_step"` and the step Kaggle stopped at, and the run ends with
-`COMPLETE`. Both configs use a small CPU container (`modal.gpu: none`), which costs well under a
-cent here and needs no payment method on Modal. From Phase 8, `k2m run` does both parts for you.
+`COMPLETE`. All configs here use a small CPU container (`modal.gpu: none`), which costs well under a
+cent here and needs no payment method on Modal.
 
-Change `kaggle.username` in both configs to your Kaggle username first.
+## Both in one command
+
+```bash
+k2m run -c examples/kaggle/k2m-failover.yaml; echo $?
+```
+
+k2m starts on Kaggle and moves to Modal by itself. `k2m-queue.yaml` shows the other reason to
+move: Kaggle keeps the run in its queue for too long. (If Kaggle starts it at once, it finishes
+there.)
+
+## When both platforms have the run
+
+Kaggle has no cancel command, so a queued kernel can start after k2m has moved to Modal:
+
+```bash
+k2m kaggle run --no-wait -c examples/kaggle/k2m-takeover.yaml
+k2m modal run -c examples/kaggle/k2m-takeover.yaml; echo $?
+```
+
+Modal finishes the run. The Kaggle kernel sees that it was replaced and stops with exit code `77`,
+without touching the checkpoints. Kaggle shows that as an error; it is not one.
+
+Change `kaggle.username` in the configs to your Kaggle username first.

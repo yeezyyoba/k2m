@@ -48,7 +48,7 @@ def log_command(run: ModalRun) -> list[str]:
     ]  # fmt: skip
 
 
-def _describe(progress: Progress) -> str:
+def describe_progress(progress: Progress) -> str:
     """Progress as one short text, e.g. ``step 120 · $0.03 of $25 spent``."""
     step = f"step {progress.step} · " if progress.step is not None else ""
     return f"{step}{format_usd(progress.usd)} of ${progress.cap_usd:g} spent"
@@ -62,7 +62,7 @@ def _follow(runner: ModalRunner, run: ModalRun, live: LiveWait, follow: bool) ->
 
     def show(progress: Progress) -> None:
         """Put the latest step and cost in the status line."""
-        live.detail = _describe(progress)
+        live.detail = describe_progress(progress)
 
     try:
         with live.status:
@@ -149,7 +149,7 @@ def status_command(config: ConfigOption = Path(CONFIG_FILENAME)) -> None:
         run = runner.last_run()
         end = runner.launcher.poll(run.call.call_id)
         if end is None:
-            out.print(f"running · {_describe(runner.progress(run))}", highlight=False)
+            out.print(f"running · {describe_progress(runner.progress(run))}", highlight=False)
         else:
             outcome = runner.collect(run, end).outcome
             assert outcome is not None

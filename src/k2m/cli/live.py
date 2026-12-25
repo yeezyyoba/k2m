@@ -103,6 +103,13 @@ class LiveWait:
         self.started = time.monotonic()
         self.follow = follow
 
+    def begin(self, platform: str, started_unix: float) -> None:
+        """Start showing another attempt, with the time it has already been going."""
+        self.platform = platform
+        self.state = "starting"
+        self.detail = ""
+        self.started = time.monotonic() - max(0.0, time.time() - started_unix)
+
     def on_event(self, event: Event) -> None:
         """Print events; start streaming the log once the run is running."""
         print_event(event)

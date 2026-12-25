@@ -1,0 +1,27 @@
+# One command, two platforms. Kaggle gets about 20 seconds, then k2m moves the run to Modal
+# by itself:
+#
+#   k2m run -c examples/kaggle/k2m-failover.yaml   # expect: COMPLETE
+run_name: failover-demo
+script: train.py
+
+storage:
+  backend: modal_volume
+  volume: k2m-examples
+
+checkpoint:
+  every_steps: 50
+  keep_last: 2
+  safety_margin_seconds: 2
+  heartbeat_seconds: 10
+
+kaggle:
+  username: eyobnebyou      # change to your Kaggle username
+  accelerator: none
+  time_budget_hours: 0.0056  # about 20 seconds of training
+
+modal:
+  gpu: none                 # CPU: enough here, and needs no payment method on Modal
+  cpu: 1
+  memory_gb: 2
+  spend_cap_usd: 1

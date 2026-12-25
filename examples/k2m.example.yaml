@@ -24,6 +24,7 @@ kaggle:
   enabled: true
   accelerator: gpu            # gpu | none
   time_budget_hours: 11.5     # hand off before Kaggle's 12 h cap
+  queue_timeout_minutes: 30   # move to Modal if Kaggle has not started by then
 
 modal:
   gpu: L4                     # T4 | L4 | A10 | A100 | A100:2 | ... | none (CPU)

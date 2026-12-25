@@ -33,6 +33,9 @@ What the session does on the script's behalf:
 * **Records crashes**: if the training code raises, the marker records exit code
   1 and the error before the error propagates, so the controller reports it
   instead of retrying on Modal.
+* **Gives way**: if a newer attempt has taken the run over (a Kaggle kernel that
+  left the queue after k2m moved to Modal), it exits with code 77 and writes
+  nothing (:mod:`k2m.runtime.owner`).
 * **Finishes cleanly**: :meth:`finish` saves a final checkpoint and writes a
   success marker, so running the script again reports the run as complete.
 """
@@ -62,6 +65,7 @@ from k2m.runtime.detect import Platform, detect_platform
 from k2m.runtime.guard import TimeGuard
 from k2m.runtime.heartbeat import Heartbeat
 from k2m.runtime.marker import RunMarker, clear_marker, read_marker, write_marker
+from k2m.runtime.owner import ATTEMPT_ENV, Ownership, check_ownership
 from k2m.runtime.signals import StopRequest
 from k2m.storage.base import Storage
 from k2m.storage.factory import make_storage
@@ -94,6 +98,8 @@ class Session:
         marker_dir: Local folder that also receives the exit marker
             (``/kaggle/working`` on Kaggle), or ``None``.
         clock: Monotonic clock used to time steps and saves; tests pass a fake.
+        attempt_id: This attempt's ID (see :mod:`k2m.runtime.owner`), or ``None``
+            for a script started by hand, which is never superseded.
     """
 
     def __init__(
@@ -105,6 +111,7 @@ class Session:
         heartbeat: Heartbeat | None = None,
         marker_dir: Path | None = None,
         clock: Any = time.monotonic,
+        attempt_id: str | None = None,
     ) -> None:
         """Wire the parts together; nothing happens until :meth:`resume_or_start`."""
         self.checkpointer = checkpointer
@@ -113,6 +120,7 @@ class Session:
         self.heartbeat = heartbeat
         self.marker_dir = marker_dir
         self._clock = clock
+        self.attempt_id = attempt_id
         self._stop = StopRequest()
         self._last_step_time: float | None = None
         self._last_saved_step: int | None = None
@@ -185,7 +193,12 @@ class Session:
         working = Path(env.get(KAGGLE_WORKING_ENV, str(KAGGLE_WORKING)))
         marker_dir = working if platform == "kaggle" else None
         return cls(
-            checkpointer, guard=guard, platform=platform, heartbeat=heartbeat, marker_dir=marker_dir
+            checkpointer,
+            guard=guard,
+            platform=platform,
+            heartbeat=heartbeat,
+            marker_dir=marker_dir,
+            attempt_id=env.get(ATTEMPT_ENV) or None,
         )
 
     # ------------------------------------------------------------ lifecycle
@@ -245,6 +258,7 @@ class Session:
         Returns:
             Where training should continue from.
         """
+        ownership = self._ownership()
         info = self.checkpointer.resume_or_start(
             model=model,
             optimizer=optimizer,
@@ -273,6 +287,9 @@ class Session:
         if marker is not None:
             clear_marker(storage, prefix)
         self._last_saved_step = info.step if info.resumed else None
+        if ownership is Ownership.STOP:  # asked to stop while still in Kaggle's queue
+            self._write_marker(ExitCode.INTERRUPTED, "interrupted", "stopped before training")
+            raise SystemExit(int(ExitCode.INTERRUPTED))
         self._last_step_time = self._clock()
         return info
 
@@ -307,12 +324,16 @@ class Session:
         self._last_step_time = now
 
         position = {"epoch": epoch, "samples_in_epoch": samples_in_epoch}
-        if self.checkpointer.should_save(step):
+        due = self.checkpointer.should_save(step)
+        asked_to_stop = False
+        if due or (self.heartbeat is not None and self.heartbeat.due):
+            asked_to_stop = self._ownership() is Ownership.STOP
+        if due:
             self._save(step, metrics=metrics, extra=extra, **position)
         if self.heartbeat is not None:
             self.heartbeat.beat(step, metrics=metrics)
 
-        if self._stop.requested:
+        if self._stop.requested or asked_to_stop:
             self._stop_now(step, ExitCode.INTERRUPTED, "interrupted", metrics, extra, position)
         if self.guard.should_stop():
             self._stop_now(
@@ -337,6 +358,7 @@ class Session:
             metrics: Final metrics.
             extra: Extra state to save.
         """
+        self._ownership()
         if self._last_saved_step != step:
             self._save(
                 step, epoch=epoch, samples_in_epoch=samples_in_epoch, metrics=metrics, extra=extra
@@ -347,6 +369,22 @@ class Session:
         self.finished = True
 
     # -------------------------------------------------------------- helpers
+    def _ownership(self) -> Ownership:
+        """Check that no newer attempt has taken the run over; exit at once if one has.
+
+        Raises:
+            SystemExit: With code 77, having written nothing to storage.
+        """
+        storage, prefix = self.checkpointer.storage, self.checkpointer.prefix
+        ownership = check_ownership(storage, prefix, self.attempt_id)
+        if ownership is Ownership.SUPERSEDED:
+            logger.warning(
+                "a newer attempt has taken this run over; stopping without saving (exit code %d)",
+                int(ExitCode.SUPERSEDED),
+            )
+            raise SystemExit(int(ExitCode.SUPERSEDED))
+        return ownership
+
     def _save(self, step: int, **kwargs: Any) -> None:
         """Save a checkpoint and teach the guard how long saving takes."""
         started = self._clock()
@@ -381,10 +419,13 @@ class Session:
             platform=self.platform,
             message=message,
         )
+        storage, prefix = self.checkpointer.storage, self.checkpointer.prefix
+        superseded = check_ownership(storage, prefix, self.attempt_id) is Ownership.SUPERSEDED
         failures = write_marker(
             marker,
-            storage=self.checkpointer.storage,
-            prefix=self.checkpointer.prefix,
+            # A crash in a superseded attempt says nothing about the newer one.
+            storage=None if superseded else storage,
+            prefix=prefix,
             local_dir=self.marker_dir,
         )
         for failure in failures:

@@ -57,4 +57,5 @@ def main(
 # after `app` exists, so `k2m.cli.app:app` (the console script) has every command.
 from k2m.cli import kaggle_cmd as _kaggle_cmd  # noqa: E402, F401
 from k2m.cli import modal_cmd as _modal_cmd  # noqa: E402, F401
+from k2m.cli import run_cmd as _run_cmd  # noqa: E402, F401
 from k2m.cli import validate as _validate  # noqa: E402, F401

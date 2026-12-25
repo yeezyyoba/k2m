@@ -102,8 +102,9 @@ could start a second one.
 ## Known limits
 
 - **Kaggle has no cancel command** (spike 5). Ctrl+C stops k2m's waiting, not the kernel.
-- **Kaggle can keep a run queued for a long time**, even on CPU and with quota left; this
-  happened in spike 4 (GPU, over 40 minutes) and in the first Phase 6 run. Phase 8 adds a
-  queue time limit after which the run starts on Modal instead.
+  `k2m stop` asks the training script itself to stop.
+- **Kaggle can keep a run queued for a long time**, even on CPU and with quota left. `k2m run`
+  moves to Modal after `kaggle.queue_timeout_minutes`
+  ([how](../how-failover-works.md#when-kaggle-starts-late)).
 - **The kernel is always private** and always has internet access, which it needs to reach
   storage and install packages.

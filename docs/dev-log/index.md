@@ -13,3 +13,4 @@ the way. The plan itself is in
 | 5 | [Runtime awareness and time guard](phase-5.md) |
 | 6 | [Kaggle runner](phase-6.md) |
 | 7 | [Modal runner](phase-7.md) |
+| 8 | [Controller and failover](phase-8.md) |

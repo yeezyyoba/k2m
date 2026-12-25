@@ -47,6 +47,48 @@ Invalid config: k2m.yaml has 2 problem(s):
   - storage: Field required
 ```
 
+## `k2m run`
+
+Train on Kaggle, and move to Modal from the last checkpoint when Kaggle cannot go on. See
+[How failover works](how-failover-works.md).
+
+```bash
+k2m run -c k2m.yaml
+```
+
+| Option | What it does |
+|---|---|
+| `--config`, `-c` | The config file (default `k2m.yaml`). |
+| `--no-follow` | Do not stream the training log. |
+| `--poll SECONDS` | Seconds between checks (default 15, at least 2). |
+
+It ends with one of these lines and exit codes:
+
+| Line | Meaning | Exit code |
+|---|---|---|
+| `COMPLETE` | training finished | 0 |
+| `FAILED` | needs you: a bug in the script, or no progress | 1 (script) or 2 |
+| `CAPPED` | the Modal spending cap is used up | 75 |
+| `STOPPED` | you ran `k2m stop` | 76 |
+
+Running it again continues the run where it stands. After `COMPLETE`, change `run_name` to train
+again.
+
+## `k2m resume`
+
+The same as `k2m run`, but refuses to start a run that does not exist. Use it after Ctrl+C, a
+closed terminal or a restart.
+
+## `k2m status`
+
+Where the run stands, its latest step, every attempt so far and the Modal cost.
+
+## `k2m stop`
+
+Ask the run to save a checkpoint and stop. On Modal this takes seconds. On Kaggle the training
+script sees the request with its next heartbeat (`checkpoint.heartbeat_seconds`), since Kaggle has
+no cancel command.
+
 ## `k2m kaggle` (hidden, for testing)
 
 These commands run a config on Kaggle alone. They are hidden from `k2m --help` because `k2m run`
@@ -90,3 +132,4 @@ They are defined in `k2m.exitcodes.ExitCode`.
 | `2` | `K2M_ERROR` | A setup problem: invalid config, bad command-line usage, unreachable storage. |
 | `75` | `BUDGET_REACHED` | The time budget ran out; a checkpoint was saved and the run should resume elsewhere. |
 | `76` | `INTERRUPTED` | The process was stopped (SIGTERM or SIGINT); a checkpoint was saved first. |
+| `77` | `SUPERSEDED` | A newer attempt has taken the run over; this one stopped without saving. Only seen in a platform's log. |
