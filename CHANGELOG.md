@@ -52,6 +52,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `checkpoint.safety_margin_seconds` and `checkpoint.heartbeat_seconds` in `k2m.yaml`.
 - The quickstart example uses the `Session` and takes `--budget-seconds`.
 - Docs: runtime guide, ADR-0006, Phase 5 dev log.
+- Kaggle runner (`k2m.kaggle`) and hidden commands `k2m kaggle run`, `status` and `secrets`:
+  checks credentials and the token before uploading anything, uploads `data.local_path` as a
+  private dataset only when it changed, packs the project and k2m into one reproducible kernel
+  script, pushes it, follows it with a live status line and streamed log, and reports
+  `COMPLETE`, `HANDOFF`, `USER_ERROR` or `K2M_ERROR` from the exit marker (exit codes 0, 75, 1,
+  2). Reads retry on network errors.
+- `kaggle.username` in `k2m.yaml`; `Session.from_config()` reads `K2M_CONFIG`.
+- `examples/kaggle/`: a run that finishes and one that hands off, both tested on the real Kaggle.
+- Docs: Kaggle guide, ADR-0007, Phase 6 dev log, API reference.
 
 ### Changed
 

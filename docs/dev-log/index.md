@@ -11,3 +11,4 @@ the way. The plan itself is in
 | 3 | [Checkpoint core](phase-3.md) |
 | 4 | [Storage backends](phase-4.md) |
 | 5 | [Runtime awareness and time guard](phase-5.md) |
+| 6 | [Kaggle runner](phase-6.md) |
