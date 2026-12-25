@@ -2,8 +2,9 @@
 #
 #   k2m kaggle run -c examples/kaggle/k2m-handoff.yaml   # expect: HANDOFF (exit code 75)
 #
-# Run it again and it continues from the handoff checkpoint (another HANDOFF),
-# until training finishes and the result is COMPLETE.
+# Then finish the same run on Modal, from the checkpoint Kaggle saved:
+#
+#   k2m modal run -c examples/kaggle/k2m-handoff.yaml    # expect: COMPLETE
 run_name: kaggle-quickstart-handoff
 script: train.py
 
@@ -21,3 +22,9 @@ kaggle:
   username: eyobnebyou      # change to your Kaggle username
   accelerator: none
   time_budget_hours: 0.0056  # about 20 seconds of training
+
+modal:
+  gpu: none                 # CPU: enough here, and needs no payment method on Modal
+  cpu: 1
+  memory_gb: 2
+  spend_cap_usd: 1

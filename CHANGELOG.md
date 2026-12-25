@@ -61,6 +61,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `kaggle.username` in `k2m.yaml`; `Session.from_config()` reads `K2M_CONFIG`.
 - `examples/kaggle/`: a run that finishes and one that hands off, both tested on the real Kaggle.
 - Docs: Kaggle guide, ADR-0007, Phase 6 dev log, API reference.
+- Modal runner (`k2m.modal_runner`) and hidden commands `k2m modal run`, `attach`, `status` and
+  `stop`: runs a project on Modal, detached from the terminal, and resumes from whatever
+  checkpoint is in storage, including one written on Kaggle. `modal.spend_cap_usd` covers all of
+  a run's calls and is enforced inside the container. Training data is copied to a Modal Volume
+  once per version.
+- `modal.cpu`, `modal.memory_gb`, `modal.gpu_usd_per_hour` and `modal.gpu: none`.
+- Outcome `CAP_REACHED`: stopped by the spending cap, with a checkpoint.
+- Docs: Modal guide, ADR-0008, Phase 7 dev log, API reference.
 
 ### Changed
 

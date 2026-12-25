@@ -26,6 +26,8 @@ kaggle:
   time_budget_hours: 11.5     # hand off before Kaggle's 12 h cap
 
 modal:
-  gpu: L4                     # T4 | L4 | A10G | A100 | ...
+  gpu: L4                     # T4 | L4 | A10 | A100 | A100:2 | ... | none (CPU)
+  cpu: 2                      # cores
+  memory_gb: 16
   time_budget_hours: 23.5     # below Modal's 24 h cap per call
   spend_cap_usd: 25           # stop (after a checkpoint) before this cost

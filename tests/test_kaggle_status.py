@@ -109,12 +109,12 @@ def marker(code: int, *, step: int | None = 10, at: float = 100.0, message: str 
 
 def test_choose_marker() -> None:
     output, storage = marker(75, step=None, at=200), marker(75, step=40, at=200)
-    assert choose_marker(output, storage, pushed_unix=150) is storage  # fuller, same run
-    assert choose_marker(output, marker(0, at=100), pushed_unix=150) is output  # stale storage
+    assert choose_marker(output, storage, started_unix=150) is storage  # fuller, same run
+    assert choose_marker(output, marker(0, at=100), started_unix=150) is output  # stale storage
     disagree = marker(2, at=200)
-    assert choose_marker(disagree, storage, pushed_unix=150) is disagree
-    assert choose_marker(None, storage, pushed_unix=150) is storage
-    assert choose_marker(None, None, pushed_unix=150) is None
+    assert choose_marker(disagree, storage, started_unix=150) is disagree
+    assert choose_marker(None, storage, started_unix=150) is storage
+    assert choose_marker(None, None, started_unix=150) is None
 
 
 @pytest.mark.parametrize(

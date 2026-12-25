@@ -5,8 +5,7 @@ code 75) and a crash are both ``ERROR`` (spike 3). The outcome therefore comes
 from the ``k2m_exit.json`` marker (ADR-0002). This module:
 
 * reads and simplifies Kaggle's status (:func:`parse_status`, :func:`wait_until_stopped`);
-* picks the marker that belongs to this run (:func:`choose_marker`);
-* turns marker, status and the newest checkpoint into an :class:`Outcome`
+* turns marker, status and the newest checkpoint into an :class:`~k2m.runs.Outcome`
   (:func:`decide_outcome`).
 """
 
@@ -15,13 +14,24 @@ from __future__ import annotations
 import re
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
 from enum import Enum
 
 from k2m.errors import KaggleError
 from k2m.exitcodes import ExitCode
 from k2m.kaggle.cli import TRANSIENT_KINDS, KaggleCli
+from k2m.runs import Outcome, OutcomeKind, choose_marker, outcome_from_marker
 from k2m.runtime.marker import RunMarker
+
+__all__ = [
+    "KernelState",
+    "Outcome",
+    "OutcomeKind",
+    "choose_marker",
+    "decide_outcome",
+    "get_status",
+    "parse_status",
+    "wait_until_stopped",
+]
 
 
 class KernelState(str, Enum):
@@ -126,51 +136,6 @@ def wait_until_stopped(
         sleep(poll)
 
 
-def choose_marker(
-    from_output: RunMarker | None, from_storage: RunMarker | None, pushed_unix: float
-) -> RunMarker | None:
-    """The marker that describes this run.
-
-    The copy downloaded from ``/kaggle/working`` always belongs to this kernel
-    version, since Kaggle starts each version with an empty folder. The copy in
-    storage is newer and fuller when present, but may be left over from an
-    earlier run (for example when this one failed before the training script
-    started), so it only counts if it was written after the push.
-    """
-    storage_is_this_run = (
-        from_storage is not None
-        and from_storage.finished_unix >= pushed_unix
-        and (from_output is None or from_output.exit_code == from_storage.exit_code)
-    )
-    return from_storage if storage_is_this_run else from_output
-
-
-class OutcomeKind(str, Enum):
-    """What happened, and what the controller should do next."""
-
-    COMPLETE = "complete"  # done; nothing more to run
-    HANDOFF = "handoff"  # stopped on purpose (or killed) with a checkpoint: resume elsewhere
-    USER_ERROR = "user_error"  # the training script failed: show it, do not retry
-    K2M_ERROR = "k2m_error"  # k2m or Kaggle failed: show k2m's message
-
-
-@dataclass(frozen=True)
-class Outcome:
-    """How a Kaggle run ended.
-
-    Attributes:
-        kind: What happened.
-        exit_code: The k2m exit code for this outcome (0, 1, 2 or 75).
-        message: One line for the person running k2m.
-        resume_step: Step the next run continues from, for a handoff.
-    """
-
-    kind: OutcomeKind
-    exit_code: int
-    message: str
-    resume_step: int | None = None
-
-
 def decide_outcome(
     state: KernelState, marker: RunMarker | None, latest_step: int | None
 ) -> Outcome:
@@ -188,29 +153,7 @@ def decide_outcome(
         The outcome.
     """
     if marker is not None:
-        step = marker.step if marker.step is not None else latest_step
-        if marker.exit_code == ExitCode.SUCCESS:
-            return Outcome(OutcomeKind.COMPLETE, ExitCode.SUCCESS, "training finished", step)
-        if marker.should_resume:
-            why = (
-                "time budget reached"
-                if marker.exit_code == ExitCode.BUDGET_REACHED
-                else ("stopped by a signal")
-            )
-            return Outcome(
-                OutcomeKind.HANDOFF,
-                ExitCode.BUDGET_REACHED,
-                f"{why}; continue from step {step}" if step is not None else why,
-                step,
-            )
-        if marker.exit_code == ExitCode.K2M_ERROR:
-            return Outcome(OutcomeKind.K2M_ERROR, ExitCode.K2M_ERROR, marker.message or "k2m error")
-        detail = f": {marker.message}" if marker.message else ""
-        return Outcome(
-            OutcomeKind.USER_ERROR,
-            ExitCode.USER_ERROR,
-            f"the training script failed (exit code {marker.exit_code}){detail}",
-        )
+        return outcome_from_marker(marker, latest_step)
     if state is KernelState.COMPLETE:
         # Kaggle reports COMPLETE only for exit code 0 (spike 3), so this is a
         # success even when the marker could not be read.

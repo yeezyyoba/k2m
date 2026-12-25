@@ -75,9 +75,12 @@ Checkpoints must live somewhere **both** Kaggle and Modal can reach.
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `gpu` | string | `L4` | Modal GPU type, for example `T4`, `L4`, `A10G`, `A100`. |
+| `gpu` | string | `L4` | Modal GPU type, for example `T4`, `L4`, `A10`, `A100`; `A100:2` for two; `none` for CPU only, which needs no payment method on Modal. |
+| `cpu` | number, 0.125 to 64 | `2` | CPU cores for the container. |
+| `memory_gb` | number, 0.5 to 336 | `16` | Memory for the container, in GiB. |
+| `gpu_usd_per_hour` | number > 0 | none | Price of one GPU, if it is not in k2m's price table or has changed. |
 | `time_budget_hours` | number, > 0 and ≤ 24 | `23.5` | Hours per Modal function call before saving and continuing in a fresh call. Modal allows at most 24 hours per call. |
-| `spend_cap_usd` | number > 0 | `25` | k2m stops the run, after saving a checkpoint, before the estimated Modal cost passes this amount. |
+| `spend_cap_usd` | number > 0 | `25` | k2m stops the run, after saving a checkpoint, before the estimated Modal cost of **all its calls together** passes this amount. See the [Modal guide](modules/modal.md#the-spending-cap). |
 
 ## Common errors
 

@@ -62,6 +62,22 @@ These commands run a config on Kaggle alone. They are hidden from `k2m --help` b
 | `k2m kaggle status -c k2m.yaml` | The kernel's current Kaggle state. |
 | `k2m kaggle secrets -c k2m.yaml` | Ask for the storage token at a hidden prompt and store it in the private `<you>/k2m-secrets` dataset. |
 
+## `k2m modal` (hidden, for testing)
+
+These commands run a config on Modal alone, until `k2m run` (Phase 8) uses both platforms. See
+the [Modal guide](modules/modal.md).
+
+| Command | What it does |
+|---|---|
+| `k2m modal run -c k2m.yaml` | Start or resume the run on Modal and follow it. Prints `COMPLETE`, `HANDOFF`, `CAP_REACHED`, `USER_ERROR` or `K2M_ERROR` and exits with 0, 75, 75, 1 or 2. Ctrl+C stops following, not the run. |
+| `... --dry-run` | Check, copy the data and pack, but start nothing. |
+| `... --no-wait` | Start and return at once. |
+| `... --no-follow` | Do not stream the log. |
+| `... --poll SECONDS` | Seconds between checks (default 10, at least 2). |
+| `k2m modal attach -c k2m.yaml` | Follow the newest call again, from any terminal. |
+| `k2m modal status -c k2m.yaml` | Whether it is running, its latest step and its cost. |
+| `k2m modal stop -c k2m.yaml` | Save a checkpoint and stop. |
+
 ## Exit codes
 
 Every k2m command, and every training script that uses k2m, follows the same exit codes.

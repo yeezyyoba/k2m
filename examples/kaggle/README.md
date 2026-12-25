@@ -1,4 +1,4 @@
-# Run on Kaggle
+# Run on Kaggle, finish on Modal
 
 `train.py` is a small classifier that runs unchanged on your machine, Kaggle and Modal. Its
 checkpoints go to the Modal Volume `k2m-examples`.
@@ -35,7 +35,16 @@ k2m kaggle run -c examples/kaggle/k2m-handoff.yaml; echo $?
 ```
 
 The budget is about 20 seconds, so the script stops itself, saves, and the run ends with
-`HANDOFF` and exit code `75`. Running the command again continues from that checkpoint. From
-Phase 8, `k2m run` does this for you, on Modal.
+`HANDOFF` and exit code `75`.
+
+## Finish it on Modal
+
+```bash
+k2m modal run -c examples/kaggle/k2m-handoff.yaml; echo $?
+```
+
+The log starts with `"resumed_from_step"` and the step Kaggle stopped at, and the run ends with
+`COMPLETE`. Both configs use a small CPU container (`modal.gpu: none`), which costs well under a
+cent here and needs no payment method on Modal. From Phase 8, `k2m run` does both parts for you.
 
 Change `kaggle.username` in both configs to your Kaggle username first.
