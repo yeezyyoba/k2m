@@ -36,6 +36,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 # Kaggle dataset references look like "owner/dataset-slug".
 _KAGGLE_DATASET_RE = re.compile(r"^[A-Za-z0-9_-]+/[a-z0-9][a-z0-9-]*$")
 
+# Kaggle usernames: letters, digits, hyphens and underscores.
+_KAGGLE_USERNAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 # Run names end up in Kaggle kernel slugs and storage paths, so keep them to
 # characters that are safe in both. 50 characters leaves room for prefixes.
 _RUN_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,49}$")
@@ -136,14 +138,26 @@ class KaggleConfig(_Section):
 
     Attributes:
         enabled: Set to ``false`` to skip Kaggle and start directly on Modal.
+        username: Your Kaggle username. Needed when you use an access token
+            (``~/.kaggle/access_token``), which does not include it; otherwise
+            ``KAGGLE_USERNAME`` or ``kaggle.json`` is used.
         accelerator: ``gpu`` or ``none`` (CPU only).
         time_budget_hours: Stop and hand off after this many hours. Kept below
             Kaggle's 12-hour cap so there is time to save a final checkpoint.
     """
 
     enabled: bool = True
+    username: str | None = None
     accelerator: Literal["gpu", "none"] = "gpu"
     time_budget_hours: float = Field(default=11.5, gt=0, le=KAGGLE_MAX_HOURS)
+
+    @field_validator("username")
+    @classmethod
+    def _check_username(cls, value: str | None) -> str | None:
+        """Kaggle usernames are letters, digits, hyphens and underscores."""
+        if value is not None and not _KAGGLE_USERNAME_RE.match(value):
+            raise ValueError(f"is not a valid Kaggle username: {value!r}")
+        return value
 
 
 class ModalConfig(_Section):

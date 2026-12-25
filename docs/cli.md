@@ -47,6 +47,21 @@ Invalid config: k2m.yaml has 2 problem(s):
   - storage: Field required
 ```
 
+## `k2m kaggle` (hidden, for testing)
+
+These commands run a config on Kaggle alone. They are hidden from `k2m --help` because `k2m run`
+(Phase 8) will use them together with Modal. See the [Kaggle guide](modules/kaggle.md).
+
+| Command | What it does |
+|---|---|
+| `k2m kaggle run -c k2m.yaml` | Check, pack, push and follow the run; print `COMPLETE`, `HANDOFF`, `USER_ERROR` or `K2M_ERROR` and exit with 0, 75, 1 or 2. |
+| `... --dry-run` | Check everything and write the kernel folder, but do not push. |
+| `... --no-wait` | Push and return at once. |
+| `... --no-follow` | Do not stream the log; print its last 20 lines at the end. |
+| `... --poll SECONDS` | Seconds between status checks (default 15, at least 2). |
+| `k2m kaggle status -c k2m.yaml` | The kernel's current Kaggle state. |
+| `k2m kaggle secrets -c k2m.yaml` | Ask for the storage token at a hidden prompt and store it in the private `<you>/k2m-secrets` dataset. |
+
 ## Exit codes
 
 Every k2m command, and every training script that uses k2m, follows the same exit codes.

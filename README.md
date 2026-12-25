@@ -18,7 +18,8 @@ checkpoint and continues from the same step.
 > command, and checkpointing that survives a killed process (try
 > [`examples/quickstart`](examples/quickstart/)). Checkpoints can be stored in a Modal Volume or a
 > Hugging Face repository, and a training script stops itself cleanly before its time budget runs
-> out. Running on Kaggle and Modal arrives in Phases 6–8.
+> out. `k2m kaggle run` (hidden while in testing) runs a project on Kaggle and reports how it
+> ended. Modal and automatic failover arrive in Phases 7–8.
 
 ---
 
@@ -59,7 +60,7 @@ at most a few steps of work are lost.
 | Full-state checkpoints that resume at the same step, with identical results | ✅ Done |
 | Modal Volume and Hugging Face Hub storage (Modal verified against the real service) | ✅ Done |
 | Self-stop before the platform's time limit, and clean stop on SIGTERM / Ctrl+C | ✅ Done |
-| Run on Kaggle from the terminal (no browser) | 🔜 Phase 6 |
+| Run on Kaggle from the terminal (no browser) | ✅ Done (`k2m kaggle run`, hidden until Phase 8) |
 | Run and resume on Modal, with a spending cap | 🔜 Phase 7 |
 | Automatic Kaggle → Modal failover | 🔜 Phase 8 |
 | `pip install k2m` | 🔜 Phase 10 |
@@ -130,6 +131,7 @@ src/k2m/
 ├── session.py   Session: what a training script uses (resume, save, stop in time)
 ├── ckpt/        checkpoints: save and resume the full training state
 ├── runtime/     platform detection, time budget, stop signals, heartbeat, exit marker
+├── kaggle/      run on Kaggle: credentials, packing, push, follow, outcome
 ├── cli/         the `k2m` command (Typer)
 ├── storage/     where checkpoints live: Modal Volume, Hugging Face Hub, local folder
 ├── config/      k2m.yaml models and loader (pydantic)
@@ -147,6 +149,7 @@ docs/            documentation site (MkDocs), spike results, decision records, d
 - [Checkpoint guide](docs/modules/ckpt.md) and [checkpoint format](docs/checkpoint-format.md)
 - [Storage guide](docs/modules/storage.md)
 - [Runtime guide](docs/modules/runtime.md): the `Session`, time budgets, stop signals, the exit marker
+- [Kaggle guide](docs/modules/kaggle.md): running on Kaggle from the terminal
 - [Configuration reference](docs/config.md)
 - [CLI reference](docs/cli.md)
 - [Spike results](docs/spikes.md): what was tested against the real Kaggle and Modal

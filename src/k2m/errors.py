@@ -42,3 +42,18 @@ class CheckpointError(K2mError):
 
 class StorageError(K2mError):
     """Checkpoint storage could not be reached, or a file in it could not be read or written."""
+
+
+class KaggleError(K2mError):
+    """The Kaggle CLI is missing, refused the request, or Kaggle reported a problem.
+
+    Attributes:
+        kind: What went wrong, so callers can react without parsing the message:
+            ``missing_cli``, ``auth``, ``not_found``, ``quota``, ``rate_limit``,
+            ``conflict``, ``timeout`` or ``other``.
+    """
+
+    def __init__(self, message: str, *, hint: str | None = None, kind: str = "other") -> None:
+        """Store the message, hint and kind."""
+        super().__init__(message, hint=hint)
+        self.kind = kind

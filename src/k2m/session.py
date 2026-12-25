@@ -40,6 +40,7 @@ What the session does on the script's behalf:
 from __future__ import annotations
 
 import logging
+import os
 import time
 import traceback
 from collections.abc import Mapping
@@ -70,6 +71,9 @@ logger = logging.getLogger(__name__)
 #: Folder on Kaggle whose contents come back with ``kaggle kernels output``;
 #: the marker is copied there as a fallback (ADR-0002).
 KAGGLE_WORKING = Path("/kaggle/working")
+#: Environment variable that replaces :data:`KAGGLE_WORKING`; k2m's Kaggle entry
+#: code sets it, and tests use it to run the Kaggle path on any machine.
+KAGGLE_WORKING_ENV = "K2M_KAGGLE_WORKING"
 
 
 class Session:
@@ -114,7 +118,7 @@ class Session:
     @classmethod
     def from_config(
         cls,
-        path: Path | str = CONFIG_FILENAME,
+        path: Path | str | None = None,
         *,
         environ: Mapping[str, str] | None = None,
         storage: Storage | None = None,
@@ -122,7 +126,9 @@ class Session:
         """Build a session from a ``k2m.yaml`` for the platform this process runs on.
 
         Args:
-            path: The config file.
+            path: The config file. Defaults to ``K2M_CONFIG`` (set by k2m when it
+                runs the script on Kaggle or Modal), then ``k2m.yaml`` in the
+                current folder.
             environ: Environment variables for platform detection; defaults to
                 ``os.environ``.
             storage: Use this storage instead of the one in the config (tests).
@@ -130,6 +136,9 @@ class Session:
         Returns:
             A session ready for :meth:`resume_or_start`.
         """
+        if path is None:
+            env = os.environ if environ is None else environ
+            path = env.get("K2M_CONFIG", CONFIG_FILENAME)
         config = load_config(path)
         return cls.for_config(config, environ=environ, storage=storage)
 
@@ -167,7 +176,9 @@ class Session:
             platform=platform,
             every_seconds=config.checkpoint.heartbeat_seconds,
         )
-        marker_dir = KAGGLE_WORKING if platform == "kaggle" else None
+        env = os.environ if environ is None else environ
+        working = Path(env.get(KAGGLE_WORKING_ENV, str(KAGGLE_WORKING)))
+        marker_dir = working if platform == "kaggle" else None
         return cls(
             checkpointer, guard=guard, platform=platform, heartbeat=heartbeat, marker_dir=marker_dir
         )
@@ -245,8 +256,16 @@ class Session:
             marker = None
         if marker is not None and marker.finished:
             self.already_finished = True
+            self._last_saved_step = marker.step
             logger.info("run already finished at step %s; nothing to do", marker.step)
-        elif marker is not None:
+            # Record this run's ending too, so the controller sees a marker
+            # written after it started (an older one is ignored as left over).
+            self._write_marker(
+                ExitCode.SUCCESS, "finished", f"already finished at step {marker.step}"
+            )
+            self._last_step_time = self._clock()
+            return info
+        if marker is not None:
             clear_marker(storage, prefix)
         self._last_saved_step = info.step if info.resumed else None
         self._last_step_time = self._clock()

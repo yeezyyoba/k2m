@@ -50,3 +50,6 @@ data/
 # --- Spike outputs (results are copied into docs/spikes.md) ---
 spikes/**/out/
 spikes/**/out-*/
+
+# Local training runs and checkpoints (e.g. from examples/quickstart)
+runs/

@@ -67,6 +67,7 @@ Checkpoints must live somewhere **both** Kaggle and Modal can reach.
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `enabled` | boolean | `true` | Set to `false` to skip Kaggle and start on Modal straight away. |
+| `username` | text | none | Your Kaggle username. Needed with an access token (`~/.kaggle/access_token`), which does not include it; otherwise `KAGGLE_USERNAME` or `kaggle.json` is used. |
 | `accelerator` | `gpu` \| `none` | `gpu` | Run on a Kaggle GPU or on CPU only. |
 | `time_budget_hours` | number, > 0 and ≤ 12 | `11.5` | The script saves a checkpoint and exits after this long, so the handoff happens before Kaggle's 12-hour cap ends the session. |
 
