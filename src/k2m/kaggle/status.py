@@ -28,6 +28,7 @@ __all__ = [
     "OutcomeKind",
     "choose_marker",
     "decide_outcome",
+    "describe",
     "get_status",
     "parse_status",
     "wait_until_stopped",
@@ -77,6 +78,20 @@ def parse_status(output: str) -> KernelState:
     return _STATES.get(match.group(1).lower(), KernelState.UNKNOWN)
 
 
+def describe(state: KernelState) -> str:
+    """The state in the words k2m shows while following a run.
+
+    Kaggle says ``error`` for every exit code but 0, including a planned stop at
+    the time budget. Whether anything went wrong is decided later, from the
+    marker, so until then an ``error`` is only shown as ``stopped``.
+
+    Example:
+        >>> describe(KernelState.ERROR)
+        'stopped'
+    """
+    return "stopped" if state is KernelState.ERROR else state.value
+
+
 def get_status(cli: KaggleCli, kernel_id: str) -> KernelState:
     """The kernel's current state.
 
@@ -95,8 +110,9 @@ def wait_until_stopped(
     on_tick: Callable[[KernelState], None] | None = None,
     sleep: Callable[[float], None] = time.sleep,
     max_failures: int = 10,
+    give_up: Callable[[KernelState], bool] | None = None,
 ) -> KernelState:
-    """Poll until the kernel has stopped.
+    """Poll until the kernel has stopped, or ``give_up`` says to stop waiting.
 
     Kaggle may skip states (a short run can go from ``queued`` straight to
     ``complete``, spike 1), so callers must not rely on seeing each one.
@@ -110,9 +126,12 @@ def wait_until_stopped(
         sleep: Waits between checks; tests pass a fake.
         max_failures: Network failures in a row (each already retried) before
             giving up. A run lasts hours; a short outage must not end the wait.
+        give_up: Called with each state of a kernel that has not stopped;
+            returning ``True`` ends the wait. The kernel itself goes on, since
+            Kaggle cannot cancel it.
 
     Returns:
-        The final state.
+        The last state seen.
     """
     last: KernelState | None = None
     failures = 0
@@ -131,7 +150,7 @@ def wait_until_stopped(
         last = state
         if on_tick is not None:
             on_tick(state)
-        if state.stopped:
+        if state.stopped or (give_up is not None and give_up(state)):
             return state
         sleep(poll)
 
@@ -175,4 +194,5 @@ def decide_outcome(
         OutcomeKind.K2M_ERROR,
         ExitCode.K2M_ERROR,
         f"Kaggle stopped the run ({state.value}) before it wrote a marker or a checkpoint",
+        retryable=True,
     )

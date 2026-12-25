@@ -24,6 +24,7 @@ from k2m.kaggle.status import (
     OutcomeKind,
     choose_marker,
     decide_outcome,
+    describe,
     parse_status,
     wait_until_stopped,
 )
@@ -273,3 +274,8 @@ def test_log_filter_matches_the_real_kaggle_log() -> None:
     ]
     keep = LogFilter()
     assert [line for line in lines if keep(line)] == lines[1:4]
+
+
+def test_a_planned_stop_is_not_shown_as_an_error() -> None:
+    assert describe(KernelState.ERROR) == "stopped"
+    assert describe(KernelState.RUNNING) == "running"
