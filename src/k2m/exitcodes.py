@@ -23,7 +23,10 @@ class ExitCode(IntEnum):
             was saved and the run should resume elsewhere. 75 is ``EX_TEMPFAIL``
             from BSD ``sysexits.h``: "temporary failure, try again later".
         INTERRUPTED: The process received SIGTERM or SIGINT (for example a
-            platform preemption); a checkpoint was saved before exiting.
+            platform preemption), or was asked to stop; a checkpoint was saved
+            before exiting.
+        SUPERSEDED: A newer attempt has taken the run over (ADR-0009), so this
+            one exited without saving. Nothing needs to resume.
     """
 
     SUCCESS = 0
@@ -31,6 +34,7 @@ class ExitCode(IntEnum):
     K2M_ERROR = 2
     BUDGET_REACHED = 75
     INTERRUPTED = 76
+    SUPERSEDED = 77
 
     @property
     def should_resume(self) -> bool:

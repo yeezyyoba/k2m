@@ -11,6 +11,7 @@ def test_exit_code_values_are_stable() -> None:
     assert int(ExitCode.K2M_ERROR) == 2
     assert int(ExitCode.BUDGET_REACHED) == 75
     assert int(ExitCode.INTERRUPTED) == 76
+    assert int(ExitCode.SUPERSEDED) == 77
 
 
 @pytest.mark.parametrize(
@@ -21,6 +22,7 @@ def test_exit_code_values_are_stable() -> None:
         (ExitCode.K2M_ERROR, False),
         (ExitCode.BUDGET_REACHED, True),
         (ExitCode.INTERRUPTED, True),
+        (ExitCode.SUPERSEDED, False),
     ],
 )
 def test_should_resume(code: ExitCode, expected: bool) -> None:
