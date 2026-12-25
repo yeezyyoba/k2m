@@ -125,6 +125,27 @@ def test_a_finished_run_is_not_trained_again(tmp_path: Path) -> None:
     assert info.step == 3
 
 
+def test_rerun_of_a_finished_run_writes_a_fresh_marker(tmp_path: Path) -> None:
+    storage = MemoryStorage()
+    first, clock = make_session(storage, tmp_path)
+    model, opt = model_and_optimizer()
+    first.resume_or_start(model=model, optimizer=opt)
+    train(first, model, opt, 0, 3, clock)
+    first.finish(step=3)
+    before = read_marker(storage, PREFIX)
+
+    again, _ = make_session(storage, tmp_path)
+    again.marker_dir = tmp_path / "working"
+    model, opt = model_and_optimizer()
+    again.resume_or_start(model=model, optimizer=opt)
+    after = read_marker(storage, PREFIX)
+    assert before is not None and after is not None
+    assert after.finished and after.step == 3
+    assert after.finished_unix >= before.finished_unix
+    assert after.message == "already finished at step 3"
+    assert (tmp_path / "working" / "k2m_exit.json").exists()
+
+
 def test_budget_stop_saves_marks_and_exits_75_then_resumes(tmp_path: Path) -> None:
     storage = MemoryStorage()
     session, clock = make_session(storage, tmp_path, budget=30.0, every_steps=100)
@@ -288,3 +309,14 @@ def test_a_failed_marker_write_is_logged_not_raised(
         raise RuntimeError("boom")
     assert "could not write the exit marker" in caplog.text
     assert read_marker(storage, PREFIX) is not None  # storage still got it
+
+
+def test_from_config_uses_k2m_config_from_the_environment(tmp_path: Path) -> None:
+    path = tmp_path / "custom.yaml"
+    path.write_text(
+        "run_name: demo\nscript: train.py\nstorage:\n  backend: local\n"
+        f"  path: {tmp_path / 'ckpts'}\n",
+        encoding="utf-8",
+    )
+    session = Session.from_config(environ={"K2M_CONFIG": str(path), "K2M_PLATFORM": "local"})
+    assert session.checkpointer.prefix == "demo"
