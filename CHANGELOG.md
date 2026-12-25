@@ -69,6 +69,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `modal.cpu`, `modal.memory_gb`, `modal.gpu_usd_per_hour` and `modal.gpu: none`.
 - Outcome `CAP_REACHED`: stopped by the spending cap, with a checkpoint.
 - Docs: Modal guide, ADR-0008, Phase 7 dev log, API reference.
+- **`k2m run`**: trains on Kaggle and moves to Modal by itself when Kaggle runs out of time or
+  quota, loses the run, or keeps it queued longer than `kaggle.queue_timeout_minutes`. Checks that
+  Modal could take over before starting. `k2m resume`, `k2m status` and `k2m stop` go with it.
+- Only the newest attempt of a run may write its checkpoints (`owner.json`). An older one, such as
+  a Kaggle kernel that starts late, exits with the new code 77.
+- Docs: How failover works, ADR-0009, Phase 8 dev log, API reference.
 
 ### Changed
 

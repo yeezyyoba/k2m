@@ -14,12 +14,8 @@ quota, k2m starts the same script on [Modal](https://modal.com), which loads the
 checkpoint and continues from the same step.
 
 > **Status: pre-alpha.** k2m is being built in public, phase by phase (see the
-> [roadmap](ROADMAP.md)). Today it has its configuration format and the `k2m validate`
-> command, and checkpointing that survives a killed process (try
-> [`examples/quickstart`](examples/quickstart/)). Checkpoints can be stored in a Modal Volume or a
-> Hugging Face repository, and a training script stops itself cleanly before its time budget runs
-> out. `k2m kaggle run` (hidden while in testing) runs a project on Kaggle and reports how it
-> ended, and `k2m modal run` continues it on Modal. Automatic failover arrives in Phase 8.
+> [roadmap](ROADMAP.md)). `k2m run` trains on Kaggle and moves to Modal by itself, from the
+> last checkpoint. Next come a guided setup, more examples and a PyPI release.
 
 ---
 
@@ -60,9 +56,9 @@ at most a few steps of work are lost.
 | Full-state checkpoints that resume at the same step, with identical results | ✅ Done |
 | Modal Volume and Hugging Face Hub storage (Modal verified against the real service) | ✅ Done |
 | Self-stop before the platform's time limit, and clean stop on SIGTERM / Ctrl+C | ✅ Done |
-| Run on Kaggle from the terminal (no browser) | ✅ Done (`k2m kaggle run`, hidden until Phase 8) |
-| Run and resume on Modal, with a spending cap | ✅ Done (`k2m modal run`, hidden until Phase 8) |
-| Automatic Kaggle → Modal failover | 🔜 Phase 8 |
+| Run on Kaggle from the terminal (no browser) | ✅ Done |
+| Run and resume on Modal, with a spending cap | ✅ Done |
+| Automatic Kaggle → Modal failover: `k2m run`, `resume`, `status`, `stop` | ✅ Done |
 | `pip install k2m` | 🔜 Phase 10 |
 
 ## Install
@@ -93,13 +89,17 @@ k2m --version
    k2m validate -c my-project/k2m.yaml
    ```
 
-   A valid file prints a summary of the run. An invalid one lists every problem, for example:
+4. Use the [`Session`](docs/modules/runtime.md) in your training loop, so k2m can save and resume it.
+   [`examples/kaggle/train.py`](examples/kaggle/train.py) is a complete script.
 
+5. Give Kaggle a storage token (once), then train:
+
+   ```bash
+   k2m kaggle secrets -c my-project/k2m.yaml
+   k2m run -c my-project/k2m.yaml
    ```
-   Invalid config: k2m.yaml has 2 problem(s):
-     - run_name: use 1-50 lowercase letters, digits and hyphens, starting with a letter or digit (for example 'mnist-demo'), got 'BAD NAME'
-     - storage: Field required
-   ```
+
+   [How failover works](docs/how-failover-works.md) explains when and why k2m moves a run.
 
 ## Configuration at a glance
 
@@ -133,6 +133,7 @@ src/k2m/
 ├── runtime/     platform detection, time budget, stop signals, heartbeat, exit marker
 ├── kaggle/      run on Kaggle: credentials, packing, push, follow, outcome
 ├── modal_runner/  run on Modal: cost and cap, data, image, launch, follow, outcome
+├── controller/  k2m run: the failover rules, saved state and main loop
 ├── cli/         the `k2m` command (Typer)
 ├── storage/     where checkpoints live: Modal Volume, Hugging Face Hub, local folder
 ├── config/      k2m.yaml models and loader (pydantic)
@@ -154,6 +155,7 @@ docs/            documentation site (MkDocs), spike results, decision records, d
 - [Modal guide](docs/modules/modal.md): running on Modal, and the spending cap
 - [Configuration reference](docs/config.md)
 - [CLI reference](docs/cli.md)
+- [How failover works](docs/how-failover-works.md)
 - [Spike results](docs/spikes.md): what was tested against the real Kaggle and Modal
 - [Architecture decision records](docs/decisions/)
 - [Development log](docs/dev-log/)

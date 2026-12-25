@@ -59,4 +59,8 @@ Building the image took about a minute the first time, most of it PyTorch.
   function
 - [x] On the real platforms: Kaggle trained steps 1 to 52 and handed off; `k2m modal run` on the
   same config printed `"resumed_from_step": 52`, trained steps 53 to 160 and reported `COMPLETE`
-- [ ] On the real Modal: `stop` saves a checkpoint, and `attach` follows a detached run
+- [x] On the real Modal: a run started with `--no-wait` reported `running · step 31` from a later
+  command, and `k2m modal stop` ended it as `HANDOFF stopped by a signal; continue from step 42`.
+  That checkpoint came from the stop itself: the config saves only every 50 steps
+- [x] On the real Modal: started again with `--no-wait`, the run resumed from step 42, and
+  `k2m modal attach` streamed it from its first log line to `COMPLETE` at step 160
