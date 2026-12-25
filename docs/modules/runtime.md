@@ -140,6 +140,14 @@ the marker is also copied to `/kaggle/working/`, so it comes back with the run's
 the storage upload failed. A marker that cannot be written is logged, never raised: the exit code
 still reaches the platform.
 
+## One attempt at a time
+
+k2m gives every start an attempt ID and writes it to `<run_name>/owner.json` before starting. The
+`Session` compares it with its own at the start, before every save and with every heartbeat. If a
+newer attempt has taken over, it exits with code **77** and writes nothing. If the file asks it to
+stop, it saves and exits with code **76**. A script you start by hand has no attempt ID and is
+never stopped this way. See [ADR-0009](../decisions/0009-newest-attempt-owns-the-run.md).
+
 ## Testing your script locally
 
 Run with a tiny budget and check the exit code, then run again:
