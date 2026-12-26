@@ -60,6 +60,7 @@ DEFAULT_EXCLUDES: tuple[str, ...] = (
     ".k2m",
     "runs",
     "wandb",
+    "checkpoints",
     "*.pt",
     "*.pth",
     "*.ckpt",

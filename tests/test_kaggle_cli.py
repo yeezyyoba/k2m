@@ -58,7 +58,7 @@ def test_run_returns_failures_without_raising() -> None:
 
 
 def test_missing_executable(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("shutil.which", lambda name: None)
+    monkeypatch.setattr("shutil.which", lambda name, path=None: None)
     with pytest.raises(KaggleError) as info:
         KaggleCli()
     assert info.value.kind == "missing_cli"
