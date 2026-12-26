@@ -1,7 +1,7 @@
-"""``k2m modal ...``: run a config on Modal alone (hidden; for testing Phase 7).
+"""``k2m modal ...``: runs on Modal alone.
 
-Like ``k2m kaggle``, these commands exercise one platform on its own until
-``k2m run`` (Phase 8) uses both.
+These commands use Modal on its own, without Kaggle; the everyday command is
+``k2m run``.
 
 * ``k2m modal run``: check, deploy, start, follow and report the outcome.
 * ``k2m modal attach``: follow the newest call again, from any terminal.
@@ -27,10 +27,10 @@ from k2m.modal_runner.cost import format_usd
 from k2m.modal_runner.runner import ModalRun, ModalRunner, Progress
 
 modal_app = typer.Typer(
-    help="Run a config on Modal alone (for testing; `k2m run` will do this for you).",
+    help="Run on Modal alone.",
     no_args_is_help=True,
 )
-app.add_typer(modal_app, name="modal", hidden=True)
+app.add_typer(modal_app, name="modal", rich_help_panel="One platform")
 
 FollowOption = Annotated[
     bool, typer.Option("--follow/--no-follow", help="Stream the run's log while it runs.")

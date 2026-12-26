@@ -1,8 +1,7 @@
-"""``k2m kaggle ...``: run a config on Kaggle alone (hidden; for testing Phase 6).
+"""``k2m kaggle ...``: the token for Kaggle, and runs on Kaggle alone.
 
-These commands exercise the Kaggle runner on its own. The everyday command,
-``k2m run`` (Phase 8), will use them together with Modal and fail over between
-the two. They are hidden from ``k2m --help`` until then.
+``k2m kaggle secrets`` is part of setting up. The other commands use Kaggle on its
+own, without moving to Modal; the everyday command is ``k2m run``.
 
 * ``k2m kaggle run``: check, pack, push, follow and report the outcome.
   ``--dry-run`` stops after writing the kernel folder, so you can inspect it.
@@ -33,10 +32,10 @@ from k2m.kaggle.secrets import needed_secrets, prompt_values, upload_secrets, va
 from k2m.kaggle.status import get_status
 
 kaggle_app = typer.Typer(
-    help="Run a config on Kaggle alone (for testing; `k2m run` will do this for you).",
+    help="Give Kaggle its storage token, or run on Kaggle alone.",
     no_args_is_help=True,
 )
-app.add_typer(kaggle_app, name="kaggle", hidden=True)
+app.add_typer(kaggle_app, name="kaggle", rich_help_panel="One platform")
 
 #: Builds the runner; tests replace it.
 make_runner: Callable[..., KaggleRunner] = KaggleRunner
