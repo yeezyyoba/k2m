@@ -12,6 +12,38 @@ inside a notebook), `python -m k2m` does the same thing.
 
 Running `k2m` with no command prints the help and exits with code 2.
 
+## `k2m init`
+
+Set up a project: write `k2m.yaml` and, if there is no training script, a small one that works. Then run
+the checks of `k2m check`.
+
+```bash
+k2m init [FOLDER]
+```
+
+| Option | What it does |
+|---|---|
+| `--script`, `--run-name`, `--username`, `--modal-gpu` | Answer a question in advance. |
+| `--yes`, `-y` | Ask nothing; use the options and the suggestions. |
+| `--force` | Replace an existing `k2m.yaml`. Scripts are never replaced. |
+| `--no-check` | Do not check the accounts. |
+
+## `k2m check`
+
+Is everything ready for `k2m run`? Checks the script, the size of the project, your Kaggle and Modal
+accounts, the storage token on Kaggle and the checkpoint storage. It shows every problem at once, each with
+its fix, and starts nothing. Exits with 0 if there is no `✗`, otherwise 2.
+
+```text
+✓ script: train.py
+✓ project: 105 KB to send with each run
+✗ Kaggle: no Kaggle credentials found (...)
+    Fix: Create a token at kaggle.com > Settings > API Tokens > Generate New Token, ...
+```
+
+One thing it cannot see is a missing payment method on Modal. `k2m run` finds that out before it starts
+Kaggle.
+
 ## `k2m validate`
 
 Check a `k2m.yaml` without starting anything. It never contacts Kaggle or Modal, so it is safe
@@ -89,10 +121,44 @@ Ask the run to save a checkpoint and stop. On Modal this takes seconds. On Kaggl
 script sees the request with its next heartbeat (`checkpoint.heartbeat_seconds`), since Kaggle has
 no cancel command.
 
-## `k2m kaggle` (hidden, for testing)
+## `k2m list`
 
-These commands run a config on Kaggle alone. They are hidden from `k2m --help` because `k2m run`
-(Phase 8) will use them together with Modal. See the [Kaggle guide](modules/kaggle.md).
+Every run started from a folder (default: the current one), newest first: its state, platforms, last saved
+step and Modal cost.
+
+```bash
+k2m list [FOLDER]
+```
+
+## `k2m logs`
+
+The training log of the newest attempt. While it is going, the log is live and Ctrl+C stops only the
+display.
+
+| Option | What it does |
+|---|---|
+| `--config`, `-c` | The config file. |
+| `--attempt N`, `-a N` | Another attempt, by its number in `k2m status`. |
+| `--tail N`, `-n N` | At most this many last lines (default 1000). |
+
+Only the log goes to standard output, so `k2m logs > train.log` works. Modal keeps logs for a limited time.
+
+## `k2m download`
+
+Download the run's newest checkpoint to `checkpoints/<run_name>/step-<step>/` and verify its checksum. It
+prints the path.
+
+| Option | What it does |
+|---|---|
+| `--config`, `-c` | The config file. |
+| `--step N` | The checkpoint at this step. If it does not exist, the message lists those that do. |
+| `--output DIR`, `-o DIR` | Another folder. |
+| `--model-only` | Also write `model.pt` with only the model's weights. Needs PyTorch on your computer. |
+
+## `k2m kaggle`
+
+`k2m kaggle secrets` is part of [setting up](quickstart.md#3-connect-your-accounts-once). The others run on
+Kaggle alone, without moving to Modal. See the [Kaggle guide](modules/kaggle.md).
 
 | Command | What it does |
 |---|---|
@@ -104,10 +170,9 @@ These commands run a config on Kaggle alone. They are hidden from `k2m --help` b
 | `k2m kaggle status -c k2m.yaml` | The kernel's current Kaggle state. |
 | `k2m kaggle secrets -c k2m.yaml` | Ask for the storage token at a hidden prompt and store it in the private `<you>/k2m-secrets` dataset. |
 
-## `k2m modal` (hidden, for testing)
+## `k2m modal`
 
-These commands run a config on Modal alone, until `k2m run` (Phase 8) uses both platforms. See
-the [Modal guide](modules/modal.md).
+Run on Modal alone. See the [Modal guide](modules/modal.md).
 
 | Command | What it does |
 |---|---|
