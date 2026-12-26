@@ -23,12 +23,11 @@ import time
 from pathlib import Path
 from typing import Literal
 
-import torch
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from k2m import __version__
-from k2m.ckpt.io import atomic_write_bytes
 from k2m.errors import CheckpointError
+from k2m.utils.files import atomic_write_bytes
 
 #: File name of the manifest inside a checkpoint folder.
 MANIFEST_NAME = "manifest.json"
@@ -38,6 +37,17 @@ STATE_NAME = "state.pt"
 
 #: Version of the manifest format. Bump on incompatible changes.
 MANIFEST_SCHEMA = 1
+
+
+def _torch_version() -> str:
+    """The PyTorch version writing a checkpoint.
+
+    Imported here, not at the top: manifests are also read on computers without
+    PyTorch, by ``k2m run`` and ``k2m download``.
+    """
+    import torch
+
+    return str(torch.__version__)
 
 
 class Manifest(BaseModel):
@@ -73,7 +83,7 @@ class Manifest(BaseModel):
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     metrics: dict[str, float] = Field(default_factory=dict)
     k2m_version: str = __version__
-    torch_version: str = Field(default_factory=lambda: str(torch.__version__))
+    torch_version: str = Field(default_factory=_torch_version)
 
 
 def write_manifest(manifest: Manifest, folder: Path) -> Path:

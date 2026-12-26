@@ -105,6 +105,16 @@ def test_optimizer_state_is_restored_not_just_weights(tmp_path: Path) -> None:
     assert scheduler2.last_epoch == 3
 
 
+def test_scaler_saved_disabled_can_resume_enabled(tmp_path: Path) -> None:
+    # A run that trained on a CPU (scaler disabled) and continues on a GPU.
+    model = nn.Linear(2, 2)
+    disabled = torch.amp.GradScaler("cpu", enabled=False)
+    state = save_and_load(capture_state(model=model, scaler=disabled), tmp_path)
+    enabled = torch.amp.GradScaler("cpu", init_scale=2.0)
+    restore_state(state, model=model, scaler=enabled)
+    assert enabled.get_scale() == 2.0
+
+
 def test_scaler_state_round_trips(tmp_path: Path) -> None:
     scaler = torch.amp.GradScaler("cpu", init_scale=1024.0)
     model, _, _ = make_run()

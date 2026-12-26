@@ -17,11 +17,11 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from k2m.ckpt.io import atomic_write_bytes
 from k2m.errors import CheckpointError, StorageError
 from k2m.exitcodes import ExitCode
 from k2m.runtime.detect import Platform
 from k2m.storage.base import Storage
+from k2m.utils.files import atomic_write_bytes
 
 #: File name of the marker, in storage under the run's prefix and on Kaggle in
 #: ``/kaggle/working``.
