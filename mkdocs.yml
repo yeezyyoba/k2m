@@ -25,10 +25,13 @@ theme:
 
 nav:
   - Home: index.md
+  - Quick start: quickstart.md
   - Guides:
       - Configuration: config.md
       - CLI: cli.md
       - How failover works: how-failover-works.md
+      - Questions and problems: faq.md
+      - Limitations: limitations.md
       - Checkpoints: modules/ckpt.md
       - Checkpoint format: checkpoint-format.md
       - Storage: modules/storage.md
@@ -58,6 +61,7 @@ nav:
       - Phase 6: dev-log/phase-6.md
       - Phase 7: dev-log/phase-7.md
       - Phase 8: dev-log/phase-8.md
+      - Phase 9: dev-log/phase-9.md
   - API reference:
       - k2m.ckpt: reference/ckpt.md
       - k2m.storage: reference/storage.md
@@ -72,6 +76,8 @@ nav:
 markdown_extensions:
   - admonition
   - tables
+  - attr_list
+  - def_list
   - toc: { permalink: true }
   - pymdownx.superfences
   - pymdownx.snippets:
