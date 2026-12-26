@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
-from k2m.ckpt.manager import Checkpointer
+from k2m.ckpt.catalog import complete_checkpoints
 from k2m.exitcodes import ExitCode
 from k2m.runtime.marker import RunMarker, read_marker
 from k2m.storage.base import Storage
@@ -137,7 +137,7 @@ def read_run_state(
         K2mError: If storage cannot be read or holds a damaged marker.
     """
     marker = read_marker(storage, run_name)
-    newest = Checkpointer(storage, prefix=run_name, scratch=scratch).latest()
-    if newest is None or newest[0].created_unix < since_unix:
+    found = complete_checkpoints(storage, run_name, scratch)
+    if not found or found[-1][0].created_unix < since_unix:
         return marker, None
-    return marker, newest[0].step
+    return marker, found[-1][0].step

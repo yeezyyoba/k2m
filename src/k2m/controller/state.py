@@ -20,9 +20,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from k2m.ckpt.io import atomic_write_bytes
 from k2m.errors import K2mError
 from k2m.runs import Outcome, OutcomeKind
+from k2m.utils.files import atomic_write_bytes
 
 #: Where run states are kept, relative to the project folder.
 RUNS_DIR = Path(".k2m") / "runs"

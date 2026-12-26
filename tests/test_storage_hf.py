@@ -121,3 +121,21 @@ def test_temporary_error_detection(exc: BaseException, expected: bool) -> None:
 )
 def test_not_found_detection(name: str, expected: bool) -> None:
     assert hf_hub._is_not_found(type(name, (Exception,), {})()) is expected
+
+
+def test_a_refused_token_is_explained(blob: Path) -> None:
+    class RefusedError(Exception):
+        """What the Hub raises for a bad token."""
+
+        response = SimpleNamespace(status_code=401)
+
+    class Refusing:
+        """An API that accepts nothing."""
+
+        def upload_file(self, **kwargs: object) -> None:
+            """Refuse."""
+            raise RefusedError("Unauthorized")
+
+    with pytest.raises(StorageError) as info:
+        HfHubStorage(Refusing(), "me/repo").put_file(blob, "a.pt")
+    assert "HF_TOKEN" in (info.value.hint or "")

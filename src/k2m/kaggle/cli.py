@@ -16,9 +16,11 @@ import logging
 import re
 import shutil
 import subprocess
+import sys
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 from k2m.errors import KaggleError
 from k2m.utils.retry import backoff_delays
@@ -183,11 +185,20 @@ def classify_failure(result: CliResult) -> KaggleError:
     return KaggleError(f"`{command}` failed: {detail}", kind="other")
 
 
+def find_program(name: str) -> str | None:
+    """Find a program on ``PATH``, or next to the Python running k2m.
+
+    The second place matters when k2m is started by its full path, or by a tool
+    such as pipx, so its virtual environment is not on ``PATH``.
+    """
+    return shutil.which(name) or shutil.which(name, path=str(Path(sys.executable).parent))
+
+
 class KaggleCli:
     """Run ``kaggle`` commands.
 
     Args:
-        executable: The ``kaggle`` program. Defaults to the one on ``PATH``.
+        executable: The ``kaggle`` program. Defaults to :func:`find_program`.
         runner: Runs a command; tests pass a fake.
         timeout: Default seconds per call.
         sleep: Waits between retries; tests pass a fake.
@@ -205,7 +216,7 @@ class KaggleCli:
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         """Find the executable; nothing is run yet."""
-        found = executable or shutil.which("kaggle")
+        found = executable or find_program("kaggle")
         if found is None:
             raise KaggleError(
                 "the `kaggle` command was not found",

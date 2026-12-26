@@ -75,9 +75,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Only the newest attempt of a run may write its checkpoints (`owner.json`). An older one, such as
   a Kaggle kernel that starts late, exits with the new code 77.
 - Docs: How failover works, ADR-0009, Phase 8 dev log, API reference.
+- `k2m init` writes `k2m.yaml`, and a small working `train.py` if there is no script. `k2m check` finds
+  every setup problem at once, each with its fix.
+- `k2m logs` (live while a run is going), `k2m download` (a checkpoint, or only the model's weights) and
+  `k2m list`.
+- Examples: MNIST with mixed precision, a Hugging Face text classifier, and a `LightningModule` with Fabric.
+  Tests check that each one resumes to an identical model.
+- Docs: quick start, questions and problems, limitations, a new README, Phase 9 dev log.
 
 ### Changed
 
+- `k2m kaggle` and `k2m modal` are no longer hidden from `k2m --help`.
 - The `kaggle` extra now also installs `six`, which Kaggle CLI 2.2.5 imports without declaring.
 - `Checkpointer(storage, prefix=...)` takes a storage backend or a folder path; `save()` returns
   a storage key and `ResumeInfo.checkpoint` is a key.
+
+### Fixed
+
+- `k2m` crashed on a computer without PyTorch, even for `k2m --version`. PyTorch is now only needed
+  where training runs, and for `k2m download --model-only`.
+- A checkpoint saved without a GPU could not be loaded by a script that uses a `GradScaler` on a GPU, so
+  the run started again from an older checkpoint or from the beginning.
+- The `kaggle` program is found next to k2m even if the virtual environment is not on `PATH`.
+- The live Kaggle log shows text outside ASCII correctly, such as progress bars and Amharic.

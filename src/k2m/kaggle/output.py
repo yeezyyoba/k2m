@@ -54,12 +54,20 @@ def read_log(folder: Path) -> list[str]:
     logs = sorted(folder.glob("*.log"))
     if not logs:
         return []
-    raw = logs[0].read_text(encoding="utf-8", errors="replace")
+    return log_lines(logs[0].read_text(encoding="utf-8", errors="replace"))
+
+
+def log_lines(raw: str) -> list[str]:
+    """Turn a saved log into the lines worth showing.
+
+    Args:
+        raw: Kaggle's JSON log, or plain text.
+    """
     try:
         entries = json.loads(raw)
         text = "".join(str(e.get("data", "")) for e in entries if isinstance(e, dict))
-    except ValueError:
-        text = raw  # not JSON: keep the text as it is
+    except (ValueError, TypeError):
+        text = raw  # not Kaggle's JSON: keep the text as it is
     keep = LogFilter()
     return [line for line in text.splitlines() if keep(line)]
 
@@ -100,6 +108,25 @@ def read_output_marker(folder: Path) -> RunMarker | None:
         return None
 
 
+def repair_text(line: str) -> str:
+    """Undo a wrong decoding of the live log.
+
+    The Kaggle CLI reads the live log's UTF-8 as Latin-1, so every character outside
+    ASCII arrives as two or three wrong ones. Text that was read correctly is not
+    valid UTF-8 when turned back, so it is left alone.
+
+    Example:
+        >>> repair_text("ሰላም 100%".encode().decode("latin-1"))
+        'ሰላም 100%'
+        >>> repair_text("café"), repair_text("ሰላም")
+        ('café', 'ሰላም')
+    """
+    try:
+        return line.encode("latin-1").decode("utf-8")
+    except UnicodeError:
+        return line
+
+
 class LogFollower:
     """Stream a running kernel's log with ``kaggle kernels logs -f`` (spike 5).
 
@@ -119,6 +146,8 @@ class LogFollower:
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             bufsize=1,
         )
         self.thread = threading.Thread(target=self._read, daemon=True)
@@ -128,7 +157,7 @@ class LogFollower:
         """Pass each line to ``on_line`` until the stream ends."""
         assert self.process.stdout is not None
         for line in self.process.stdout:
-            self.on_line(line.rstrip("\n"))
+            self.on_line(repair_text(line.rstrip("\n")))
 
     def stop(self, timeout: float = 5.0) -> None:
         """Stop streaming (if still running) and wait for the reader to finish."""

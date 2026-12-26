@@ -1,0 +1,3 @@
+# Installed on both platforms. PyTorch and NumPy are always there.
+lightning>=2.4
+scikit-learn>=1.4

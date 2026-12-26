@@ -81,4 +81,14 @@ def call_remote(
     except (StorageError, MissingPathError):
         raise
     except Exception as exc:
-        raise StorageError(f"{service}: {what} failed: {exc}") from exc
+        hint = _sign_in_hint(exc)
+        raise StorageError(f"{service}: {what} failed: {exc}", hint=hint) from exc
+
+
+def _sign_in_hint(exc: BaseException) -> str | None:
+    """How to sign in, if that is why a service refused; otherwise ``None``."""
+    if type(exc).__name__ == "AuthError":  # Modal
+        return "Sign in with: modal setup"
+    if getattr(getattr(exc, "response", None), "status_code", None) in (401, 403):  # Hugging Face
+        return "Check that HF_TOKEN is set and that the token may write to this repository."
+    return None

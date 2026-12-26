@@ -13,7 +13,6 @@ in a tampered file (see ADR-0004).
 
 from __future__ import annotations
 
-import hashlib
 import os
 import pickle
 from dataclasses import dataclass
@@ -23,10 +22,7 @@ from typing import Any
 import torch
 
 from k2m.errors import CheckpointError
-
-#: Read files in 1 MiB chunks when hashing, so large checkpoints never need to
-#: fit in memory twice.
-_HASH_CHUNK = 1024 * 1024
+from k2m.utils.files import file_sha256, fsync_dir, temp_path
 
 
 @dataclass(frozen=True)
@@ -40,41 +36,6 @@ class FileInfo:
 
     size_bytes: int
     sha256: str
-
-
-def file_sha256(path: Path) -> str:
-    """Return the hex SHA-256 of a file, reading it in chunks.
-
-    Args:
-        path: File to hash.
-
-    Returns:
-        The 64-character lowercase hex digest.
-    """
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        while chunk := handle.read(_HASH_CHUNK):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def atomic_write_bytes(path: Path, data: bytes) -> None:
-    """Write ``data`` to ``path`` so the file is either fully written or untouched.
-
-    Args:
-        path: Destination file. Its folder must exist.
-        data: Bytes to write.
-    """
-    tmp = _temp_path(path)
-    try:
-        with tmp.open("wb") as handle:
-            handle.write(data)
-            handle.flush()
-            os.fsync(handle.fileno())
-        tmp.replace(path)  # atomic rename within one file system
-    finally:
-        tmp.unlink(missing_ok=True)  # only still there if something failed
-    _fsync_dir(path.parent)
 
 
 def save_checkpoint(state: dict[str, Any], path: Path) -> FileInfo:
@@ -93,7 +54,7 @@ def save_checkpoint(state: dict[str, Any], path: Path) -> FileInfo:
             fails. Any partial temporary file is removed.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = _temp_path(path)
+    tmp = temp_path(path)
     try:
         with tmp.open("wb") as handle:
             torch.save(state, handle)
@@ -110,7 +71,7 @@ def save_checkpoint(state: dict[str, Any], path: Path) -> FileInfo:
         ) from exc
     finally:
         tmp.unlink(missing_ok=True)
-    _fsync_dir(path.parent)
+    fsync_dir(path.parent)
     return FileInfo(size_bytes=path.stat().st_size, sha256=file_sha256(path))
 
 
@@ -156,24 +117,3 @@ def load_checkpoint(path: Path, *, expected_sha256: str | None = None) -> dict[s
     if not isinstance(state, dict):
         raise CheckpointError(f"checkpoint {path} does not contain a state dict")
     return state
-
-
-def _temp_path(path: Path) -> Path:
-    """Hidden temporary name next to ``path``, unique per process."""
-    return path.with_name(f".{path.name}.tmp-{os.getpid()}")
-
-
-def _fsync_dir(folder: Path) -> None:
-    """Flush a folder's entry list to disk so a completed rename survives a crash.
-
-    Opening a directory is not possible on Windows; the rename is still atomic
-    there, only its durability after a power cut is weaker.
-    """
-    try:
-        fd = os.open(folder, os.O_RDONLY)
-    except OSError:  # pragma: no cover - Windows
-        return
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)

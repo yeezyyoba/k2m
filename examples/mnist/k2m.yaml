@@ -1,0 +1,21 @@
+# From this folder:  k2m check  and then  k2m run
+run_name: mnist-cnn
+script: train.py
+
+storage:
+  backend: modal_volume
+  volume: k2m-examples
+
+checkpoint:
+  every_steps: 200
+  keep_last: 2
+
+kaggle:
+  username: eyobnebyou      # change to your Kaggle username
+  accelerator: none         # gpu is much faster, but can wait long in Kaggle's queue
+
+modal:
+  gpu: none                 # with a payment method on Modal: T4, L4, A10...
+  cpu: 2
+  memory_gb: 4
+  spend_cap_usd: 1

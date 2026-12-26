@@ -37,6 +37,8 @@ repos:
         entry: mypy
         language: system
         types: [python]
+        # The same folders as CI. The examples are separate programs, all called train.py.
+        files: ^(src|tests)/
         # Check only the files being committed, so untracked files from later
         # commits cannot fail this one. CI type-checks the whole project.
         pass_filenames: true

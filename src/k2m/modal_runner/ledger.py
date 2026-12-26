@@ -16,8 +16,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, TypeAdapter, ValidationError
 
-from k2m.ckpt.io import atomic_write_bytes
 from k2m.errors import ModalError
+from k2m.utils.files import atomic_write_bytes
 
 
 class CallRecord(BaseModel):

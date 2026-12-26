@@ -6,7 +6,6 @@ Kaggle is the fake from ``kaggle_fakes``; checkpoint storage is in memory.
 from __future__ import annotations
 
 import json
-import os
 import sys
 import time
 from pathlib import Path
@@ -25,6 +24,7 @@ from k2m.config.loader import load_config
 from k2m.errors import KaggleError, StorageError
 from k2m.kaggle.cli import CliResult, KaggleCli
 from k2m.kaggle.metadata import CODE_FILE
+from k2m.kaggle.output import LogFollower
 from k2m.kaggle.runner import Event, KaggleRunner
 from k2m.kaggle.status import KernelState, OutcomeKind
 from k2m.runtime.marker import RunMarker, write_marker
@@ -450,10 +450,10 @@ def test_cli_secrets(tmp_path: Path, home: Path, monkeypatch: pytest.MonkeyPatch
     assert "oops" not in unstyle(bad.stderr)
 
 
-def test_command_is_hidden_from_help() -> None:
-    result = cli_runner.invoke(app, ["--help"])
-    assert "kaggle" not in unstyle(result.stdout).split("Commands")[-1]
-    assert os.environ is not None
+def test_one_platform_commands_are_listed_apart() -> None:
+    everyday, apart = unstyle(cli_runner.invoke(app, ["--help"]).stdout).split("One platform")
+    assert "k2m kaggle" not in everyday
+    assert "kaggle" in apart and "modal" in apart
 
 
 def test_live_wait_redraws_and_starts_the_log_once(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -474,3 +474,15 @@ def test_live_wait_redraws_and_starts_the_log_once(monkeypatch: pytest.MonkeyPat
     assert started == [True]
     live.sleep(0.05)
     assert updates and "Kaggle: [bold]running[/]" in updates[0]
+
+
+def test_live_log_text_is_repaired() -> None:
+    # What the Kaggle CLI prints for a progress bar and Amharic text.
+    garbled = "100%|███| ሰላም".encode().decode("latin-1")
+    code = "import sys; sys.stdout.reconfigure(encoding='utf-8'); "
+    code += f"print({garbled!r}, 'café', sep='\\n')"
+    lines: list[str] = []
+    follower = LogFollower([sys.executable, "-c", code], lines.append)
+    follower.thread.join(timeout=20)
+    follower.stop()
+    assert lines == ["100%|███| ሰላም", "café"]

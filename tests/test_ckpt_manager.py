@@ -10,7 +10,8 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
-from k2m.ckpt.manager import Checkpointer, check_loader, folder_name, parse_step
+from k2m.ckpt.catalog import folder_name, parse_step
+from k2m.ckpt.manager import Checkpointer, check_loader
 from k2m.ckpt.manifest import MANIFEST_NAME, STATE_NAME, read_manifest
 from k2m.ckpt.sampler import ResumableSampler
 from k2m.errors import CheckpointError

@@ -144,3 +144,19 @@ def test_a_missing_file_is_not_retried(tmp_path: Path) -> None:
 )
 def test_not_found_detection(exc: BaseException, expected: bool) -> None:
     assert modal_volume._is_not_found(exc) is expected
+
+
+def test_signing_in_is_suggested() -> None:
+    class AuthError(Exception):
+        """Same name as Modal's."""
+
+    class SignedOut:
+        """A Volume nobody may read."""
+
+        def listdir(self, path: str, recursive: bool = False) -> None:
+            """Refuse."""
+            raise AuthError("Token missing")
+
+    with pytest.raises(StorageError) as info:
+        ModalVolumeStorage(SignedOut()).list("demo")
+    assert "modal setup" in (info.value.hint or "")

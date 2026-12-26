@@ -231,6 +231,10 @@ def restore_state(
             continue
         if state.get(name) is None:
             raise ValueError(f"a {name} was passed in but the checkpoint has no {name} state")
+        if name == "scaler" and not state[name]:
+            # A disabled GradScaler, as on a CPU, has an empty state, and an enabled one
+            # refuses to load it. There is nothing to restore, so it starts afresh.
+            continue
         target.load_state_dict(state[name])
 
     if restore_random:

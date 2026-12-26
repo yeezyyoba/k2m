@@ -45,7 +45,7 @@ def load_config(path: Path | str = CONFIG_FILENAME) -> K2mConfig:
     if not config_path.is_file():
         raise ConfigError(
             f"config file not found: {config_path}",
-            hint=f"create one, or point to it with --config (expected '{CONFIG_FILENAME}')",
+            hint="Create one with `k2m init`, or point to yours with --config.",
         )
 
     try:
@@ -62,7 +62,7 @@ def load_config(path: Path | str = CONFIG_FILENAME) -> K2mConfig:
         config = K2mConfig.model_validate(raw)
     except ValidationError as exc:
         raise ConfigError(
-            f"{config_path} has {exc.error_count()} problem(s):\n{_format_errors(exc)}"
+            f"{config_path} has {exc.error_count()} problem(s):\n{format_errors(exc)}"
         ) from exc
 
     return _resolve_paths(config, base_dir=config_path.resolve().parent)
@@ -73,7 +73,7 @@ def load_config(path: Path | str = CONFIG_FILENAME) -> K2mConfig:
 _VALUE_ERROR_PREFIX = "Value error, "
 
 
-def _format_errors(exc: ValidationError) -> str:
+def format_errors(exc: ValidationError) -> str:
     """Turn pydantic's errors into ``  - field.path: message`` lines."""
     lines = []
     for error in exc.errors():

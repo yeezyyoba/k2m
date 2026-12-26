@@ -8,8 +8,9 @@ from typing import Any
 import pytest
 import torch
 
-from k2m.ckpt.io import atomic_write_bytes, file_sha256, load_checkpoint, save_checkpoint
+from k2m.ckpt.io import load_checkpoint, save_checkpoint
 from k2m.errors import CheckpointError
+from k2m.utils.files import atomic_write_bytes, file_sha256
 
 
 def leftovers(folder: Path) -> list[str]:

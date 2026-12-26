@@ -112,7 +112,7 @@ thread; elsewhere the session logs a warning and runs without them.
 {"metrics": {"loss": 0.31}, "platform": "kaggle", "step": 1200, "updated_unix": 1765459200.0}
 ```
 
-Kaggle's own status only says "running", so the controller (Phase 8) reads this file to show
+Kaggle's own status only says "running", so the controller reads this file to show
 progress and to notice a run that has stopped moving. Writes happen at most every
 `checkpoint.heartbeat_seconds` (default 60), plus once at every stop. A failed write is logged
 and training continues.

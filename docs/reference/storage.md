@@ -13,3 +13,5 @@
 ::: k2m.storage.memory
 
 ::: k2m.utils.retry
+
+::: k2m.utils.files
