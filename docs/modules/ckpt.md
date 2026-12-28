@@ -90,6 +90,9 @@ Modal), the CUDA random states that fit are restored and a warning is shown.
 - When resuming, checkpoints are tried newest first. One whose checksum does not match is
   skipped with a warning (`skipping checkpoint step-…: … is corrupted`) and the previous one is
   used, which is why keeping at least two checkpoints (`keep_last >= 2`) is recommended.
+- If there are checkpoints but **none** can be loaded, that is an error, not a fresh start. The usual reason is a
+  changed model, and starting again would silently give up the run. The same goes for storage that cannot be
+  read: it is never mistaken for storage without checkpoints.
 - Checkpoints are loaded with `torch.load(weights_only=True)`, which cannot run code hidden in a
   tampered file. The price: `extra` may only hold tensors, numbers, strings, lists and dicts.
 

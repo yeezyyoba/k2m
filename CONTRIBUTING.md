@@ -31,6 +31,9 @@ interrogate --fail-under 100 src/k2m
 - Open a pull request into `main`. CI must be green before merging.
 - Add an entry to [CHANGELOG.md](CHANGELOG.md) under **Unreleased** in the same pull request.
 
+Maintainers: `scripts/ship.sh` does the steps from the tests to the merge, and
+[How releases work](docs/releasing.md) covers the rest.
+
 ## Commit messages
 
 k2m uses [Conventional Commits](https://www.conventionalcommits.org/):

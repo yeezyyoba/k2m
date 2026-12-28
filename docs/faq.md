@@ -54,5 +54,7 @@ Start with `k2m check`: it finds most problems and says how to fix each one.
 | `FAILED the training script failed` | an error in your script | `k2m logs` shows it. Fix it, then `k2m run` continues from the last checkpoint |
 | `FAILED` for lack of progress | a Modal call ended without getting further | often one checkpoint interval takes longer than the call may run: lower `checkpoint.every_steps` |
 | `CAPPED` | the spending cap is used up | raise `modal.spend_cap_usd`, then `k2m run` continues |
+| `none of the checkpoints ... can be loaded` | the model or optimizer changed since the run started | change `run_name` to train the new one, or undo the change |
+| `could not save at step ... (training continues)` | storage cannot be reached for the moment | nothing: k2m tries again every minute, and gives up after half an hour |
 | `already finished` | this `run_name` is complete | change `run_name` to train again |
 | `another k2m ... is already controlling run` | `k2m run` is open in another terminal | use that one, or press Ctrl+C there first |
