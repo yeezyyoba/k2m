@@ -59,7 +59,7 @@ from k2m.ckpt.sampler import ResumableSampler
 from k2m.ckpt.state import Stateful
 from k2m.config.loader import CONFIG_FILENAME, load_config
 from k2m.config.models import K2mConfig
-from k2m.errors import CheckpointError
+from k2m.errors import CheckpointError, K2mError, StorageError
 from k2m.exitcodes import ExitCode
 from k2m.runtime.detect import Platform, detect_platform
 from k2m.runtime.guard import TimeGuard
@@ -71,6 +71,12 @@ from k2m.storage.base import Storage
 from k2m.storage.factory import make_storage
 
 logger = logging.getLogger(__name__)
+
+#: After a failed periodic save, try again this many seconds later.
+SAVE_RETRY_SECONDS = 60.0
+
+#: Training goes on without a working save for this long, then stops with the error.
+SAVE_OUTAGE_SECONDS = 1800.0
 
 #: Folder on Kaggle whose contents come back with ``kaggle kernels output``;
 #: the marker is copied there as a fallback (ADR-0002).
@@ -124,6 +130,8 @@ class Session:
         self._stop = StopRequest()
         self._last_step_time: float | None = None
         self._last_saved_step: int | None = None
+        self._saves_fail_since: float | None = None
+        self._next_save_try = 0.0
         self.already_finished = False
         self.finished = False
 
@@ -225,6 +233,8 @@ class Session:
                 interrupted = isinstance(exc, KeyboardInterrupt)
                 code = ExitCode.INTERRUPTED if interrupted else ExitCode.USER_ERROR
                 summary = traceback.format_exception_only(exc_type, exc)[-1].strip()
+                if isinstance(exc, K2mError):
+                    summary = " ".join(filter(None, (exc.message, exc.hint)))
                 self._write_marker(code, "interrupted" if interrupted else "error", summary)
         finally:
             self._stop.restore()
@@ -311,6 +321,10 @@ class Session:
         the marker and raises ``SystemExit`` with code 75 (budget) or 76
         (signal). Do not catch that ``SystemExit``.
 
+        If a periodic save fails because storage cannot be reached, training goes
+        on and the save is tried again every minute. After half an hour without
+        one, the error is raised: too much work would be at risk.
+
         Args:
             step: Optimizer steps completed so far.
             epoch: Epoch in progress.
@@ -324,12 +338,13 @@ class Session:
         self._last_step_time = now
 
         position = {"epoch": epoch, "samples_in_epoch": samples_in_epoch}
-        due = self.checkpointer.should_save(step)
+        overdue = self._saves_fail_since is not None and now >= self._next_save_try
+        due = self.checkpointer.should_save(step) or overdue
         asked_to_stop = False
         if due or (self.heartbeat is not None and self.heartbeat.due):
             asked_to_stop = self._ownership() is Ownership.STOP
         if due:
-            self._save(step, metrics=metrics, extra=extra, **position)
+            self._save_or_wait(step, metrics=metrics, extra=extra, **position)
         if self.heartbeat is not None:
             self.heartbeat.beat(step, metrics=metrics)
 
@@ -391,6 +406,24 @@ class Session:
         self.checkpointer.save(step=step, **kwargs)
         self.guard.record_save(self._clock() - started)
         self._last_saved_step = step
+        self._saves_fail_since = None
+
+    def _save_or_wait(self, step: int, **kwargs: Any) -> None:
+        """A periodic save, which may fail for a while (see :meth:`step`).
+
+        Raises:
+            StorageError: If no save has worked for :data:`SAVE_OUTAGE_SECONDS`.
+        """
+        try:
+            self._save(step, **kwargs)
+        except (StorageError, OSError) as exc:
+            now = self._clock()
+            if self._saves_fail_since is None:
+                self._saves_fail_since = now
+            if now - self._saves_fail_since >= SAVE_OUTAGE_SECONDS:
+                raise
+            self._next_save_try = now + SAVE_RETRY_SECONDS
+            logger.error("could not save at step %d (training continues): %s", step, exc)
 
     def _stop_now(
         self,
@@ -401,9 +434,23 @@ class Session:
         extra: dict[str, Any] | None,
         position: dict[str, int],
     ) -> None:
-        """Save (unless just saved), write the marker and exit with ``code``."""
+        """Save (unless just saved), write the marker and exit with ``code``.
+
+        If this last save fails but an earlier one worked, the run still stops in
+        an orderly way and continues from the earlier checkpoint.
+        """
         if self._last_saved_step != step:
-            self._save(step, metrics=metrics, extra=extra, **position)
+            try:
+                self._save(step, metrics=metrics, extra=extra, **position)
+            except (StorageError, OSError) as exc:
+                if self._last_saved_step is None:
+                    raise
+                logger.error(
+                    "could not save at step %d; the run continues from step %d: %s",
+                    step,
+                    self._last_saved_step,
+                    exc,
+                )
         if self.heartbeat is not None:
             self.heartbeat.beat(step, metrics=metrics, force=True)
         self._write_marker(code, reason, f"stopped after step {step}")
