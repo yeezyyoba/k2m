@@ -2,8 +2,8 @@
 
 [![CI](https://github.com/yeezyyoba/k2m/actions/workflows/ci.yml/badge.svg)](https://github.com/yeezyyoba/k2m/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![PyPI](https://img.shields.io/pypi/v/k2m.svg)](https://pypi.org/project/k2m/)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)
-![Status](https://img.shields.io/badge/status-pre--alpha-orange.svg)
 
 **Train on Kaggle's free GPU. When Kaggle stops, carry on with Modal from the last checkpoint, automatically.**
 
@@ -30,8 +30,8 @@ Modal cost: less than $0.01 (estimate)
 
 *(A real run, shortened. The time budget was set to 20 seconds to show the move.)*
 
-> **Status: pre-alpha.** The move from Kaggle to Modal is tested on the real platforms, but few people use k2m
-> yet. Next is a PyPI release; see the [roadmap](ROADMAP.md).
+> **New.** Every part is tested, and the move from Kaggle to Modal also on the real platforms, but few people
+> use k2m yet. If something goes wrong, please [open an issue](https://github.com/yeezyyoba/k2m/issues).
 
 ---
 
@@ -76,7 +76,7 @@ at most a few steps of work are lost.
 | Run and resume on Modal, with a spending cap | ✅ Done |
 | Automatic Kaggle → Modal failover: `k2m run`, `resume`, `status`, `stop` | ✅ Done |
 | Logs, results and past runs: `k2m logs`, `download`, `list` | ✅ Done |
-| `pip install k2m` | 🔜 Phase 10 |
+| Survives storage outages, damaged checkpoints and a changed model without losing work | ✅ Done |
 
 ## Quick start
 
@@ -85,7 +85,7 @@ You need Python 3.10+, a [Kaggle](https://www.kaggle.com) account with a verifie
 
 ```bash
 python3 -m venv k2m-env && source k2m-env/bin/activate
-pip install "k2m[kaggle,modal] @ git+https://github.com/yeezyyoba/k2m"
+pip install "k2m[kaggle,modal]"
 
 k2m init my-project      # writes k2m.yaml and a small train.py that works
 cd my-project
@@ -166,6 +166,7 @@ src/k2m/
 ├── results.py   k2m logs, download and list
 ├── utils/       shared helpers (retry with backoff, safe file writing)
 └── exitcodes.py exit-code contract shared by all components
+scripts/         for maintainers: ship a change, release, test like a new user
 tests/           pytest suite (100% docstring coverage, ≥85% test coverage enforced)
 examples/        MNIST, Hugging Face, Lightning, and every way a run can move
 spikes/          Phase 2 experiments against the real Kaggle and Modal (not packaged)
@@ -188,6 +189,7 @@ docs/            documentation site (MkDocs), spike results, decision records, d
 - [Spike results](docs/spikes.md): what was tested against the real Kaggle and Modal
 - [Architecture decision records](docs/decisions/)
 - [Development log](docs/dev-log/)
+- [Changelog](CHANGELOG.md) and [how releases work](docs/releasing.md)
 - [Roadmap](ROADMAP.md) and [implementation plan](IMPLEMENTATION_PLAN.md)
 
 Build the docs site locally with `pip install -e ".[docs]" && mkdocs serve`.

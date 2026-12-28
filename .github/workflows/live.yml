@@ -1,0 +1,41 @@
+# The one test that uses the real Kaggle and Modal: a run that starts on Kaggle, runs
+# out of time and finishes on Modal. Every week, and by hand before a release.
+#
+# It needs the repository secrets KAGGLE_API_TOKEN, MODAL_TOKEN_ID and
+# MODAL_TOKEN_SECRET, and the repository variable KAGGLE_USERNAME (docs/releasing.md).
+# Without them it does nothing. It never runs for pull requests, so their code cannot
+# reach the secrets.
+name: Live test
+
+on:
+  schedule:
+    - cron: "23 3 * * 1" # Mondays
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live # two at once would take over each other's run
+
+jobs:
+  failover:
+    name: Kaggle to Modal, for real
+    if: vars.KAGGLE_USERNAME != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - run: pip install -e ".[kaggle,modal]"
+
+      - name: Run it and check every step
+        run: python scripts/live_test.py --username "${{ vars.KAGGLE_USERNAME }}"

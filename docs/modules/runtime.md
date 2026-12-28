@@ -162,3 +162,14 @@ python examples/quickstart/train.py --ckpt-dir runs/qs     # {"already_finished"
 
 `tests/test_budget_handoff.py` does exactly this and checks that every step's loss matches a
 run that was never stopped. It also sends `SIGTERM` part-way and checks for exit code 76.
+
+## When storage cannot be reached
+
+Each storage call is already tried several times. If it still fails:
+
+| When | What happens |
+|---|---|
+| At the start | The script stops with the error. Nothing was trained yet, and starting from step 0 would be wrong. |
+| At a periodic save | Training goes on. The save is tried again every minute; after half an hour without one, the script stops with the error. |
+| At the save before stopping | The run still ends in an orderly way and continues from the checkpoint before. |
+| When deleting old checkpoints | Only a warning. The new checkpoint is safe. |

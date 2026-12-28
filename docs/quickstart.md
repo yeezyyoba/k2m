@@ -10,7 +10,7 @@ there, if it moves there at all.
 ```bash
 python3 -m venv k2m-env
 source k2m-env/bin/activate
-pip install "k2m[kaggle,modal] @ git+https://github.com/yeezyyoba/k2m"
+pip install "k2m[kaggle,modal]"
 ```
 
 Your computer does not need PyTorch: training happens elsewhere.

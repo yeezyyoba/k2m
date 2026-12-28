@@ -4,27 +4,32 @@
 # .coveragerc) so each tool's configuration can be read and changed on its own.
 
 [build-system]
-requires = ["hatchling>=1.27"]
+requires = ["hatchling>=1.27", "hatch-vcs>=0.4", "hatch-fancy-pypi-readme>=24.1"]
 build-backend = "hatchling.build"
 
 [project]
 name = "k2m"
-version = "0.1.0.dev0"
 description = "Train on Kaggle's free GPU and fail over to Modal from the last checkpoint when Kaggle stops."
-readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Eyob Nebyou" }]
 requires-python = ">=3.10"
+# version: from the git tag; readme: README.md with links that work on PyPI (both below).
+dynamic = ["version", "readme"]
 keywords = ["kaggle", "modal", "gpu", "training", "checkpoint", "failover", "pytorch"]
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Typing :: Typed",
 ]
@@ -67,8 +72,32 @@ docs = [
 ]
 
 [project.urls]
+Homepage = "https://github.com/yeezyyoba/k2m"
+Documentation = "https://github.com/yeezyyoba/k2m/blob/main/docs/quickstart.md"
+Changelog = "https://github.com/yeezyyoba/k2m/blob/main/CHANGELOG.md"
 Repository = "https://github.com/yeezyyoba/k2m"
 Issues = "https://github.com/yeezyyoba/k2m/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/k2m"]
+
+# Only what someone needs to build and test k2m from the source package.
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "examples", "scripts", "*.ini", "ruff.toml", "CHANGELOG.md"]
+
+# The version is the git tag (v1.2.3), so a release cannot carry the wrong number.
+# Between releases it looks like 1.2.4.dev5+g1a2b3c4.
+[tool.hatch.version]
+source = "vcs"
+fallback-version = "0.0.0"  # a copy without git history
+
+# PyPI shows the README on its own page, where relative links lead nowhere.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\((?!https?://|#)([^)]+)\)'
+replacement = '](https://github.com/yeezyyoba/k2m/blob/main/\1)'

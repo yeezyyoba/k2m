@@ -15,3 +15,4 @@ the way. The plan itself is in
 | 7 | [Modal runner](phase-7.md) |
 | 8 | [Controller and failover](phase-8.md) |
 | 9 | [Commands, examples and docs](phase-9.md) |
+| 10 | [Hardening and release](phase-10.md) |

@@ -70,7 +70,7 @@ Example:
 {
   "created_unix": 1796900000.5,
   "epoch": 3,
-  "k2m_version": "0.1.0.dev0",
+  "k2m_version": "1.0.0",
   "metrics": {"loss": 0.1976},
   "platform": "kaggle",
   "samples_in_epoch": 256,

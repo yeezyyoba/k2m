@@ -159,6 +159,8 @@ class Checkpointer:
         self.scratch = scratch or Path(tempfile.mkdtemp(prefix="k2m-scratch-"))
         self.scratch.mkdir(parents=True, exist_ok=True)
         self._tracked: _Tracked | None = None
+        #: Steps of damaged checkpoints. They do not count towards ``keep_last``.
+        self._unusable: set[int] = set()
 
     # ----------------------------------------------------------------- finding
     def _folder_key(self, step: int) -> str:
@@ -195,6 +197,10 @@ class Checkpointer:
         fails to load (for example a damaged file) is skipped with a warning
         and the previous one is tried.
 
+        If there are checkpoints but none of them loads, this is an error, not a
+        fresh start: usually the model was changed, and training again from the
+        beginning would silently give up everything done so far.
+
         Args:
             model: The model to train.
             optimizer: Its optimizer, if any.
@@ -208,9 +214,14 @@ class Checkpointer:
 
         Returns:
             Where training should continue from.
+
+        Raises:
+            CheckpointError: If there are checkpoints but none can be loaded.
+            StorageError: If storage cannot be read.
         """
         if loader is not None:
             check_loader(loader)
+        problem: Exception | None = None
         self._tracked = _Tracked(model, optimizer, scheduler, scaler, sampler)
         for manifest, key in reversed(self.complete_checkpoints()):
             path = self.scratch / folder_name(manifest.step) / manifest.state_file
@@ -220,8 +231,10 @@ class Checkpointer:
                 extra = restore_state(
                     state, model=model, optimizer=optimizer, scheduler=scheduler, scaler=scaler
                 )
-            except (CheckpointError, StorageError, ValueError, RuntimeError, KeyError) as exc:
+            except (CheckpointError, ValueError, RuntimeError, KeyError) as exc:
                 logger.warning("skipping checkpoint %s: %s", key, exc)
+                self._unusable.add(manifest.step)
+                problem = problem or exc  # the newest one's problem says the most
                 continue
             finally:
                 path.unlink(missing_ok=True)  # the state is in memory now; free the disk
@@ -236,6 +249,12 @@ class Checkpointer:
                 metrics=dict(manifest.metrics),
                 extra=extra,
                 checkpoint=key,
+            )
+        if problem is not None:
+            raise CheckpointError(
+                f"none of the checkpoints under {self.prefix or '/'!r} can be loaded: {problem}",
+                hint="If you changed the model or the optimizer, change run_name to train it from "
+                "the beginning, or undo the change to continue this run.",
             )
         logger.info("no usable checkpoint under %r; starting from scratch", self.prefix or "/")
         return ResumeInfo(resumed=False)
@@ -315,7 +334,11 @@ class Checkpointer:
         finally:
             shutil.rmtree(local, ignore_errors=True)  # uploaded (or failed): free the disk
         logger.info("saved checkpoint %s", key)
-        self.prune()
+        self._unusable.discard(step)  # replaced by a good one
+        try:
+            self.prune()
+        except (StorageError, OSError) as exc:  # the checkpoint itself is safe
+            logger.warning("could not delete old checkpoints: %s", exc)
         return key
 
     def prune(self, *, in_progress: int | None = None) -> list[int]:
@@ -330,6 +353,7 @@ class Checkpointer:
         files = files_by_step(self.storage, self.prefix)
         complete = {manifest.step for manifest, _ in self.complete_checkpoints()}
         incomplete = set(files) - complete
+        complete -= self._unusable
         doomed = plan_deletions(
             complete, incomplete, keep_last=self.keep_last, in_progress=in_progress
         )

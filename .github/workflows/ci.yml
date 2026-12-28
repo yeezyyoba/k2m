@@ -56,8 +56,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Oldest supported, a middle version, and the newest.
-        python-version: ["3.10", "3.12", "3.14"]
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@v7
 
@@ -78,3 +77,49 @@ jobs:
 
       - name: Run tests with coverage
         run: pytest
+
+  docs:
+    name: Docs build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - run: pip install -e ".[docs]"
+
+      - name: Build the docs; a broken link is an error
+        run: mkdocs build --strict
+        env:
+          NO_MKDOCS_2_WARNING: "1"
+
+  install:
+    # What a new user does, on a machine without PyTorch or any account. The other jobs
+    # install PyTorch, so they cannot notice when k2m needs it by mistake.
+    name: Fresh install (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Build and install the package
+        run: |
+          pip install build
+          python -m build
+          python -m venv "$RUNNER_TEMP/user"
+          wheel=$(ls dist/*.whl)
+          "$RUNNER_TEMP/user/bin/pip" install "${wheel}[kaggle,modal]"
+
+      - name: Follow the README until an account is needed
+        run: bash scripts/new_user_test.sh "$RUNNER_TEMP/user/bin"
