@@ -74,6 +74,10 @@ def complete_checkpoints(
 
     Returns:
         ``(manifest, folder key)`` pairs sorted by step.
+
+    Raises:
+        StorageError: If storage cannot be read. It must not look like "no
+            checkpoints", or a run would start again from the beginning.
     """
     found = []
     for step, names in sorted(files_by_step(storage, prefix).items()):
@@ -84,9 +88,13 @@ def complete_checkpoints(
         try:
             storage.get_file(f"{key}/{MANIFEST_NAME}", local / MANIFEST_NAME)
             manifest = read_manifest(local)
-        except (CheckpointError, StorageError) as exc:
+        except CheckpointError as exc:
             logger.warning("ignoring checkpoint %s: %s", key, exc)
             continue
+        except StorageError:
+            if storage.exists(f"{key}/{MANIFEST_NAME}"):
+                raise  # it is there, but storage cannot be read: not the same as no checkpoint
+            continue  # deleted since the listing, by a run that is still going
         if manifest.step == step and manifest.state_file in names:
             found.append((manifest, key))
     return found
