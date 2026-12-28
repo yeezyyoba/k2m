@@ -38,6 +38,7 @@ nav:
       - Runtime and Session: modules/runtime.md
       - Running on Kaggle: modules/kaggle.md
       - Running on Modal: modules/modal.md
+  - How releases work: releasing.md
   - Spike results: spikes.md
   - Architecture decisions:
       - decisions/index.md
@@ -62,6 +63,7 @@ nav:
       - Phase 7: dev-log/phase-7.md
       - Phase 8: dev-log/phase-8.md
       - Phase 9: dev-log/phase-9.md
+      - Phase 10: dev-log/phase-10.md
   - API reference:
       - k2m.ckpt: reference/ckpt.md
       - k2m.storage: reference/storage.md

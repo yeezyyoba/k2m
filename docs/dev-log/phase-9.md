@@ -47,4 +47,4 @@
 - [x] On the real platforms: a project made by `k2m init` finishes, and `k2m logs`, `download` and `list` work
 - [x] On the real platforms: the MNIST, text classifier and Lightning examples finish on Kaggle (test
   accuracy 99.1%, 76.5% and 89.9%)
-- [ ] Someone else follows the README on their own computer and finishes a run
+- [ ] After the release: someone else follows the README on their own computer and finishes a run
