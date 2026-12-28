@@ -1,0 +1,89 @@
+# Publish k2m when a version tag is pushed: v1.2.3, or v1.2.3rc1 for a trial.
+#
+# scripts/release.sh pushes the tag. PyPI trusts this workflow directly ("trusted
+# publishing"), so there is no PyPI password or token anywhere. docs/releasing.md
+# has the one-time setup.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the version comes from the tag
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Release notes from the changelog
+        run: python scripts/release_notes.py "$GITHUB_REF_NAME" > notes.md
+
+      - name: Build
+        run: |
+          pip install build twine
+          python -m build
+          twine check --strict dist/*
+          ls dist
+          test -f "dist/k2m-${GITHUB_REF_NAME#v}-py3-none-any.whl"
+
+      - name: Install it like a new user
+        run: |
+          python -m venv "$RUNNER_TEMP/user"
+          wheel=$(ls dist/*.whl)
+          "$RUNNER_TEMP/user/bin/pip" install "${wheel}[kaggle,modal]"
+          bash scripts/new_user_test.sh "$RUNNER_TEMP/user/bin"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: notes
+          path: notes.md
+
+  publish:
+    name: Publish to PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/k2m/
+    permissions:
+      id-token: write # proves to PyPI which workflow this is; nothing else is allowed here
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  github-release:
+    name: GitHub release
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # creates the release
+    steps:
+      - uses: actions/download-artifact@v8
+
+      - name: Create the release
+        run: |
+          trial=""
+          case "$GITHUB_REF_NAME" in *rc*) trial="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+            --title "k2m ${GITHUB_REF_NAME#v}" --notes-file notes/notes.md --verify-tag $trial
+        env:
+          GH_TOKEN: ${{ github.token }}
