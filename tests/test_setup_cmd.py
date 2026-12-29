@@ -190,14 +190,14 @@ def test_every_problem_is_shown_at_once(project: Path) -> None:
     found = results(project, environ={}, home=project.parent, get_sdk=signed_out)
     problems = {name for name, check in found.items() if check.level is Level.PROBLEM}
     assert problems == {"script", "Kaggle", "Modal"}  # storage: the same problem as Modal
-    assert "modal setup" in (found["Modal"].hint or "")
+    assert "k2m login" in (found["Modal"].hint or "")
     assert all(found[name].hint for name in problems)
 
 
 def test_missing_storage_token(project: Path) -> None:
     kaggle = FakeKaggle().on("list").on("status", output="404 - Not Found", code=1)
     check = results(project, kaggle=kaggle)["storage token on Kaggle"]
-    assert check.level is Level.PROBLEM and "k2m kaggle secrets" in (check.hint or "")
+    assert check.level is Level.PROBLEM and "k2m login" in (check.hint or "")
 
 
 def edit(config: Path, old: str, new: str) -> None:
@@ -261,3 +261,24 @@ def test_commands_work_without_pytorch(tmp_path: Path) -> None:
 def test_iterating_shows_results_as_they_come(project: Path) -> None:
     checks = run_checks(load_config(project), project)
     assert isinstance(checks, Iterator) and next(checks).name == "script"
+
+
+def test_config_for_another_account_than_the_sign_in(project: Path) -> None:
+    home = project.parent
+    (home / ".kaggle").mkdir()
+    sign_in = home / ".kaggle" / "credentials.json"
+    sign_in.write_text('{"username": "someone-else"}')
+    sign_in.chmod(0o600)
+    check = results(project, environ={}, home=home)["Kaggle"]
+    assert check.level is Level.PROBLEM and "someone-else" in check.detail
+    sign_in.write_text('{"username": "ME"}')
+    assert results(project, environ={}, home=home)["Kaggle"].level is Level.OK
+
+
+def test_init_takes_the_username_from_the_sign_in(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("k2m.cli.setup_cmd.signed_in_username", lambda: "signed-in")
+    code, _ = invoke("init", str(tmp_path / "p"), "--yes", "--no-check")
+    assert code == 0
+    assert load_config(tmp_path / "p" / "k2m.yaml").kaggle.username == "signed-in"

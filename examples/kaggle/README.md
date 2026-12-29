@@ -5,15 +5,14 @@ checkpoints go to the Modal Volume `k2m-examples`.
 
 ## Once: give Kaggle a storage token
 
-Kaggle needs a Modal token to write checkpoints. Create one used **only** for this, so you can
-revoke it on its own: in Modal, *Settings → API Tokens → New Token*. Then:
+Kaggle needs a Modal token to write checkpoints. This creates one used **only** for this, so you can revoke it on
+its own, and signs you in if needed:
 
 ```bash
-k2m kaggle secrets -c examples/kaggle/k2m.yaml
+k2m login -c examples/kaggle/k2m.yaml
 ```
 
-It asks for the token ID (`ak-...`) and secret (`as-...`) at a hidden prompt and stores them in
-a private Kaggle dataset, `<you>/k2m-secrets`
+The token goes from your browser's approval into a private Kaggle dataset, `<you>/k2m-secrets`
 ([why a dataset](../../docs/decisions/0003-modal-token-via-private-kaggle-dataset.md)).
 
 ## A run that finishes

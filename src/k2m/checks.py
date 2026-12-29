@@ -20,7 +20,7 @@ from typing import Any
 
 from k2m.config.models import K2mConfig
 from k2m.errors import K2mError, KaggleError, ModalError
-from k2m.kaggle.auth import check_access, find_credentials, find_username
+from k2m.kaggle.auth import check_access, find_credentials, find_username, signed_in_username
 from k2m.kaggle.cli import KaggleCli
 from k2m.kaggle.package import build_bundle, build_launch
 from k2m.kaggle.secrets import check_secrets_dataset, needed_secrets, secrets_ref
@@ -153,6 +153,15 @@ def _check_kaggle(
         check_access(cli)
     except K2mError as exc:
         yield _problem("Kaggle", exc)
+        return
+    actual = signed_in_username(env, home)
+    if actual is not None and actual.lower() != username.lower():
+        yield Check(
+            "Kaggle",
+            Level.PROBLEM,
+            f"k2m.yaml says {username}, but you are signed in as {actual}",
+            f"Set kaggle.username: {actual} in k2m.yaml.",
+        )
         return
     yield Check("Kaggle", Level.OK, f"signed in as {username} ({credentials.source})")
     try:

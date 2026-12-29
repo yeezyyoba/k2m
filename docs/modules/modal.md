@@ -4,7 +4,7 @@ The `k2m.modal_runner` package runs a training script on Modal, or continues one
 handed off. The [API reference](../reference/modal.md) lists every function.
 
 ```bash
-modal setup                       # once: sign in to Modal
+k2m login                         # once: sign in
 k2m modal run -c k2m.yaml         # start or resume, and follow
 ```
 
@@ -13,7 +13,7 @@ k2m modal run -c k2m.yaml         # start or resume, and follow
 | Needed | How | Why |
 |---|---|---|
 | Modal SDK | `pip install "k2m[modal]"` | k2m drives Modal through it |
-| Modal sign-in | `modal setup` | writes `~/.modal.toml` |
+| Modal sign-in | `k2m login`, or `modal setup` | writes `~/.modal.toml` |
 | Payment method on Modal | modal.com → Settings | Modal refuses GPU functions without one (spike 6). `modal.gpu: none` works without. |
 | `HF_TOKEN` in the terminal | only for `storage.backend: hf_hub` | sent to the container as a Modal secret |
 

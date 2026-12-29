@@ -8,6 +8,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-29
+
+### Added
+
+- **`k2m login`** connects Kaggle and Modal in the browser, and gives Kaggle its storage token. There are no
+  tokens to copy any more. `k2m login --renew` replaces the storage token when it has expired.
+- A Kaggle sign-in made with `kaggle auth login` is recognised, and `k2m init` takes the username from it.
+- `k2m check` reports a `kaggle.username` that differs from the account you are signed in with.
+
+### Changed
+
+- Messages about missing sign-ins point to `k2m login`. The steps with tokens still work, and are in the quick
+  start under *Without a browser*.
+
 ## [1.0.0] - 2026-12-29
 
 The first release. k2m trains a PyTorch script on Kaggle's free GPU and, when Kaggle stops, continues on

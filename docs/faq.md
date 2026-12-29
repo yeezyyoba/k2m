@@ -43,10 +43,13 @@ Start with `k2m check`: it finds most problems and says how to fix each one.
 
 | You see | Why | What to do |
 |---|---|---|
-| `no Kaggle credentials found` | no token on this computer | [Quick start, step 3](quickstart.md#3-connect-your-accounts-once) |
+| `not signed in to Kaggle` | no sign-in on this computer | `k2m login` |
+| `you are signed in, but Kaggle still uses an older token` | an old token file or variable comes before the new sign-in | remove the one it names, then `k2m login` |
 | `cannot tell which Kaggle account to use` | the token does not include your username | set `kaggle.username` in `k2m.yaml` |
-| `Token missing` (Modal) | not signed in on this computer | `modal setup` |
-| `the private dataset .../k2m-secrets ... does not exist yet` | Kaggle has no storage token | `k2m kaggle secrets` |
+| `Token missing` (Modal) | not signed in on this computer | `k2m login` |
+| `the private dataset .../k2m-secrets ... does not exist yet` | Kaggle has no storage token | `k2m login` |
+| the Kaggle log says that Modal rejected the token | the storage token on Kaggle expired or was deleted | `k2m login --renew` |
+| `the token for Kaggle belongs to the Modal workspace ...` | you chose another workspace in the browser than on this computer | `k2m login` again, and choose the same one |
 | the Kaggle log says a host name cannot be resolved, or `pip install failed` | no internet access in the kernel | verify your phone number in Kaggle's settings |
 | `payment method` (Modal) | GPUs on Modal need one, even with free credit | add one, or set `modal.gpu: none` |
 | stays on `Kaggle: queued` | Kaggle has no free machine | wait: after `kaggle.queue_timeout_minutes` the run moves to Modal. Runs without a GPU usually start sooner |

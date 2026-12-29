@@ -407,7 +407,7 @@ def test_cli_errors_show_the_hint(
     assert result.exit_code == 2
     err = unstyle(result.stderr)
     assert "Error:" in err and "401" in err
-    assert "Hint:" in err and "access_token" in err
+    assert "Hint:" in err and "k2m login" in err
 
 
 def test_cli_status(tmp_path: Path, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:

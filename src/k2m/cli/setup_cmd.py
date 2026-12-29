@@ -24,7 +24,7 @@ from k2m.config.loader import CONFIG_FILENAME, load_config
 from k2m.config.models import K2mConfig
 from k2m.errors import ConfigError, K2mError
 from k2m.exitcodes import ExitCode
-from k2m.kaggle.auth import find_username
+from k2m.kaggle.auth import find_username, signed_in_username
 from k2m.project import STARTER, Answers, config_text, guess_script, slug
 
 #: Runs the checks; tests replace it.
@@ -96,7 +96,9 @@ def init_command(
         known = None
         with contextlib.suppress(K2mError):
             known = find_username()
-        account = ask("Your Kaggle username (as in kaggle.com/<username>)", username, known)
+        account = username or signed_in_username()  # a browser sign-in knows it
+        if account is None:
+            account = ask("Your Kaggle username (as in kaggle.com/<username>)", None, known)
         gpu = ask(
             "GPU on Modal (none = CPU, needs no payment method)",
             modal_gpu,
@@ -132,6 +134,8 @@ def init_command(
     out.print("\n[bold]Next[/]")
     if folder.resolve() != Path.cwd():
         out.print(f"  cd {escape(str(folder))}", highlight=False)
+    if problems:
+        out.print("  k2m login    # if an account is marked ✗", highlight=False)
     if problems or not check:
         out.print("  k2m check    # after fixing what is marked ✗", highlight=False)
     out.print("  k2m run", highlight=False)

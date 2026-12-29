@@ -114,8 +114,7 @@ _PATTERNS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     (
         "auth",
         ("401", "unauthorized", "unauthenticated", "could not find kaggle.json", "invalid token"),
-        "Create a token at kaggle.com > Settings > API Tokens and save it to "
-        "~/.kaggle/access_token (chmod 600), or set KAGGLE_API_TOKEN.",
+        "Sign in again with `k2m login`. If you use a token file or KAGGLE_API_TOKEN, replace it.",
     ),
     (
         "quota",

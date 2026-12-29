@@ -12,6 +12,20 @@ inside a notebook), `python -m k2m` does the same thing.
 
 Running `k2m` with no command prints the help and exits with code 2.
 
+## `k2m login`
+
+Connect your accounts in the browser: Kaggle, Modal, and a separate Modal token for Kaggle, which goes into the
+private dataset `<you>/k2m-secrets`. Parts that already work are skipped. Tokens are never shown.
+
+| Option | What it does |
+|---|---|
+| `--config`, `-c` | Use this config's storage and username. The default is `k2m.yaml`, if there is one. |
+| `--renew` | Replace the storage token on Kaggle, for example when it has expired. |
+
+With `storage.backend: hf_hub`, the last part asks for a Hugging Face token at a hidden prompt instead.
+See also [how it works](decisions/0010-sign-in-with-the-platforms-own-commands.md) and the
+[steps without a browser](quickstart.md#without-a-browser).
+
 ## `k2m init`
 
 Set up a project: write `k2m.yaml` and, if there is no training script, a small one that works. Then run
@@ -37,7 +51,7 @@ its fix, and starts nothing. Exits with 0 if there is no `✗`, otherwise 2.
 ```text
 ✓ script: train.py
 ✓ project: 105 KB to send with each run
-✗ Kaggle: no Kaggle credentials found (...)
+✗ Kaggle: not signed in to Kaggle (...)
     Fix: Create a token at kaggle.com > Settings > API Tokens > Generate New Token, ...
 ```
 
@@ -157,7 +171,7 @@ prints the path.
 
 ## `k2m kaggle`
 
-`k2m kaggle secrets` is part of [setting up](quickstart.md#3-connect-your-accounts-once). The others run on
+`k2m kaggle secrets` does by hand what `k2m login` does in the browser. The others run on
 Kaggle alone, without moving to Modal. See the [Kaggle guide](modules/kaggle.md).
 
 | Command | What it does |

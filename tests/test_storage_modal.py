@@ -159,4 +159,4 @@ def test_signing_in_is_suggested() -> None:
 
     with pytest.raises(StorageError) as info:
         ModalVolumeStorage(SignedOut()).list("demo")
-    assert "modal setup" in (info.value.hint or "")
+    assert "k2m login" in (info.value.hint or "")

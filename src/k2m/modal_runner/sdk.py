@@ -33,7 +33,7 @@ TRANSIENT_ERRORS = frozenset(
     }
 )
 
-_SETUP_HINT = "Sign in with: modal setup"
+_SETUP_HINT = "Sign in with: k2m login"
 
 
 def load_sdk() -> Any:
@@ -47,7 +47,7 @@ def load_sdk() -> Any:
     except ImportError as exc:
         raise ModalError(
             "the `modal` package is not installed",
-            hint='Install it with: pip install "k2m[modal]", then sign in with: modal setup',
+            hint='Install it with: pip install "k2m[modal]", then sign in with: k2m login',
             kind="missing_sdk",
         ) from exc
     return modal

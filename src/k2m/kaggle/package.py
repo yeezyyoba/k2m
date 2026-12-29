@@ -68,6 +68,8 @@ DEFAULT_EXCLUDES: tuple[str, ...] = (
     ".env",
     "kaggle.json",
     "access_token",
+    "credentials.json",
+    ".modal.toml",
 )
 
 #: Per-project extra patterns, one glob per line, ``#`` for comments.

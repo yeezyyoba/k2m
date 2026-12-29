@@ -27,14 +27,15 @@ The name is not reserved until the first release.
 
 1. Move the notes in `CHANGELOG.md` from *Unreleased* to a section `## [1.2.3] - date`, and merge that.
 2. Run the live test by hand (below), if it is set up.
-3. Try it: `bash scripts/release.sh v1.2.3rc1`. Then, in a new environment:
+3. Try it: `bash scripts/release.sh v1.2.3rc1`. Then, in a new environment, name that exact version:
 
     ```bash
-    pip install --pre "k2m[kaggle,modal]"
+    pip install "k2m[kaggle,modal]==1.2.3rc1"
     k2m --version
     ```
 
-    `pip install k2m` never picks a trial.
+    `pip install k2m` does not pick a trial once a normal release exists. Do not use `--pre`: it would also
+    install trial versions of Modal and everything else.
 
 4. `bash scripts/release.sh v1.2.3`
 

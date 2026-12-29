@@ -5,9 +5,9 @@ the token travels in a private dataset, ``<username>/k2m-secrets``, holding
 ``k2m_secrets.json`` (ADR-0003). The kernel's entry code loads it into the
 environment, where the storage SDKs look for it.
 
-Use a token made only for this purpose, so it can be revoked on its own. The
-values are typed in at a hidden prompt (``k2m kaggle secrets``), written to a
-temporary file readable only by you, uploaded, and the file is deleted.
+Use a token made only for this purpose, so it can be revoked on its own.
+``k2m login`` creates one; ``k2m kaggle secrets`` asks for one at a hidden prompt.
+The values are written to a temporary file readable only by you, uploaded, and the file is deleted.
 """
 
 from __future__ import annotations
@@ -62,7 +62,7 @@ def check_secrets_dataset(cli: KaggleCli, username: str) -> None:
         raise KaggleError(
             f"the private dataset {ref}, which carries your storage token to Kaggle, does not "
             "exist yet",
-            hint="Create it with: k2m kaggle secrets -c k2m.yaml",
+            hint="Create it with: k2m login",
             kind="not_found",
         )
     if status != "ready":

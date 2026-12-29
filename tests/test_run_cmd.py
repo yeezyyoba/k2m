@@ -151,5 +151,16 @@ def test_log_commands() -> None:
 
 def test_commands_are_visible_in_help() -> None:
     text = invoke("--help")[1]
-    for name in ("init", "check", "run", "resume", "status", "stop", "list", "logs", "download"):
+    for name in (
+        "login",
+        "init",
+        "check",
+        "run",
+        "resume",
+        "status",
+        "stop",
+        "list",
+        "logs",
+        "download",
+    ):
         assert name in text

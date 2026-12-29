@@ -56,7 +56,8 @@ def main(
 # Command modules register themselves on `app` when imported, in the order `k2m --help`
 # lists them. Import them last, after `app` exists, so `k2m.cli.app:app` (the console
 # script) has every command.
-from k2m.cli import setup_cmd as _setup_cmd  # noqa: E402, F401, I001
+from k2m.cli import login_cmd as _login_cmd  # noqa: E402, F401, I001
+from k2m.cli import setup_cmd as _setup_cmd  # noqa: E402, F401
 from k2m.cli import validate as _validate  # noqa: E402, F401
 from k2m.cli import run_cmd as _run_cmd  # noqa: E402, F401
 from k2m.cli import results_cmd as _results_cmd  # noqa: E402, F401

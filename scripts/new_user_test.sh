@@ -33,7 +33,6 @@ code=0
 "$bin/k2m" check >check.txt 2>&1 || code=$?
 cat check.txt
 [ "$code" -eq 2 ] || fail "k2m check exited with $code, not 2"
-grep -q "access_token" check.txt || fail "no help for the Kaggle token"
-grep -q "modal setup" check.txt || fail "no help for signing in to Modal"
+[ "$(grep -c "k2m login" check.txt)" -ge 2 ] || fail "k2m check does not say how to sign in"
 
 echo "A new user gets as far as signing in."
