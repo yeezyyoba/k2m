@@ -180,7 +180,7 @@ def test_check_secrets_dataset() -> None:
     check_secrets_dataset(FakeKaggle().on("status", output="ready").cli(), "me")
     with pytest.raises(KaggleError) as info:
         check_secrets_dataset(FakeKaggle().on("status", output="404", code=1).cli(), "me")
-    assert "k2m kaggle secrets" in (info.value.hint or "")
+    assert "k2m login" in (info.value.hint or "")
     answers = iter(["pending", "ready"])
     fake = FakeKaggle().on_call("status", answer=lambda a: CliResult(a, 0, next(answers)))
     with pytest.MonkeyPatch.context() as patch:

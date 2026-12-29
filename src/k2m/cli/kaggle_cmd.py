@@ -1,7 +1,8 @@
 """``k2m kaggle ...``: the token for Kaggle, and runs on Kaggle alone.
 
-``k2m kaggle secrets`` is part of setting up. The other commands use Kaggle on its
-own, without moving to Modal; the everyday command is ``k2m run``.
+``k2m login`` normally gives Kaggle its token; ``k2m kaggle secrets`` is for doing it
+by hand. The other commands use Kaggle on its own, without moving to Modal; the
+everyday command is ``k2m run``.
 
 * ``k2m kaggle run``: check, pack, push, follow and report the outcome.
   ``--dry-run`` stops after writing the kernel folder, so you can inspect it.

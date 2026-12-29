@@ -124,7 +124,7 @@ def load_secrets(input_root: Path, *, required: bool) -> list[str]:
         if required:
             raise SetupError(
                 f"{SECRETS_FILE} was not found under {input_root}; the k2m-secrets dataset "
-                "is not attached or is empty (run `k2m kaggle secrets`)"
+                "is not attached or is empty (run `k2m login`)"
             )
         return []
     try:
