@@ -16,3 +16,4 @@ the way. The plan itself is in
 | 8 | [Controller and failover](phase-8.md) |
 | 9 | [Commands, examples and docs](phase-9.md) |
 | 10 | [Hardening and release](phase-10.md) |
+| 1.1 | [Signing in without copying tokens](v1.1.md) |

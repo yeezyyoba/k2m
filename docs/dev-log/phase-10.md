@@ -40,5 +40,5 @@ ways to lose work, now covered by `tests/test_edge_cases.py` (a file):
 
 - [x] The edge-case tests pass
 - [x] The package builds, and installs in a clean environment without PyTorch
-- [ ] The trial release `v1.0.0rc1` installs from PyPI
-- [ ] `pip install k2m` works, and `v1.0.0` is tagged
+- [x] The trial release `v1.0.0rc1` installs from PyPI
+- [x] `pip install k2m` works, and `v1.0.0` is tagged
