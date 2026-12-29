@@ -6,7 +6,7 @@ every function; [examples/kaggle](https://github.com/yeezyyoba/k2m/tree/main/exa
 is a working example.
 
 ```bash
-k2m kaggle secrets -c k2m.yaml     # once: give Kaggle a storage token
+k2m login                          # once: sign in, and give Kaggle a storage token
 k2m kaggle run -c k2m.yaml         # check, pack, push, follow, report
 ```
 
@@ -15,9 +15,9 @@ k2m kaggle run -c k2m.yaml         # check, pack, push, follow, report
 | Needed | Where | Why |
 |---|---|---|
 | Kaggle CLI | `pip install "k2m[kaggle]"` | k2m drives Kaggle through it |
-| Kaggle token | `~/.kaggle/access_token` (`chmod 600`), or `KAGGLE_API_TOKEN` | Kaggle → Settings → API Tokens |
-| Kaggle username | `kaggle.username` in `k2m.yaml` | an access token does not include it |
-| Storage token on Kaggle | `k2m kaggle secrets` | Kaggle must write checkpoints to your storage |
+| Kaggle sign-in | `k2m login`, or a token in `~/.kaggle/access_token` (`chmod 600`) or `KAGGLE_API_TOKEN` | k2m acts as you |
+| Kaggle username | `kaggle.username` in `k2m.yaml` | a token file does not include it; a browser sign-in does |
+| Storage token on Kaggle | `k2m login`, or `k2m kaggle secrets` by hand | Kaggle must write checkpoints to your storage |
 | Storage that Kaggle can reach | `storage.backend: modal_volume` or `hf_hub` | a `local` folder is on your machine only |
 
 The older `kaggle.json` and `KAGGLE_USERNAME`/`KAGGLE_KEY` also work. k2m never reads the

@@ -15,49 +15,38 @@ pip install "k2m[kaggle,modal]"
 
 Your computer does not need PyTorch: training happens elsewhere.
 
-## 2. Create a project
+## 2. Connect your accounts (once)
+
+```bash
+k2m login
+```
+
+Your browser opens three times. Each time, sign in and approve; there is nothing to copy.
+
+1. **Kaggle**, for this computer.
+2. **Modal**, for this computer.
+3. **Modal again**, for a second token that only Kaggle uses. The script on Kaggle saves its checkpoints in your
+   Modal account with it. Choose the same workspace as before. k2m puts this token in a **private** Kaggle
+   dataset, `<you>/k2m-secrets` ([why](decisions/0003-modal-token-via-private-kaggle-dataset.md)).
+
+What already works is skipped, so you can run `k2m login` again at any time.
+
+If you have no accounts yet, register first at [kaggle.com](https://www.kaggle.com) and
+[modal.com](https://modal.com/signup). Kaggle gives internet access and GPUs only to accounts with a **verified
+phone number** ([*Settings → Phone verification*](https://www.kaggle.com/settings)), and k2m needs the internet
+access to save checkpoints.
+
+No browser on this computer, for example on a server? [Connect it by hand](#without-a-browser).
+
+## 3. Create a project
 
 ```bash
 k2m init my-project
 cd my-project
 ```
 
-It asks four questions; press Enter to accept a suggestion. In a folder without a training script it
-also writes `train.py`, a small one that works as it is. Then it checks your accounts. On a new
-computer, expect a `✗` or two, each with its fix. The next step covers them.
-
-## 3. Connect your accounts (once)
-
-**Kaggle, on your computer.** On kaggle.com, open *Settings → API Tokens → Generate New Token* and copy
-the token. This command waits for you to paste it and press Enter. It does not show the token, and the
-token does not end up in your shell's history:
-
-```bash
-mkdir -p ~/.kaggle
-python3 -c "import getpass, pathlib; pathlib.Path('~/.kaggle/access_token').expanduser().write_text(getpass.getpass('Kaggle token: '))"
-chmod 600 ~/.kaggle/access_token
-```
-
-Kaggle gives internet access and GPUs only to accounts with a **verified phone number** (*Settings →
-Phone verification*). k2m needs the internet access to save checkpoints.
-
-**Modal, on your computer.** This opens your browser to sign in:
-
-```bash
-modal setup
-```
-
-**Modal, for Kaggle.** The script on Kaggle saves its checkpoints in your Modal account, so it needs a
-token too. Make one only for this, so you can revoke it on its own: on modal.com, *Settings → API Tokens →
-New Token*. Then:
-
-```bash
-k2m kaggle secrets
-```
-
-It asks for the token's ID (`ak-...`) and secret (`as-...`) without showing them, and stores them in a
-**private** Kaggle dataset, `<you>/k2m-secrets`
-([why](decisions/0003-modal-token-via-private-kaggle-dataset.md)).
+It asks a few questions; press Enter to accept a suggestion. In a folder without a training script it also writes
+`train.py`, a small one that works as it is. Then it checks that everything is ready.
 
 ## 4. Check
 
@@ -142,3 +131,29 @@ Then:
 
 The [examples](https://github.com/yeezyyoba/k2m/tree/main/examples) show a CNN with mixed precision, a
 Hugging Face model and a `LightningModule`.
+
+## Without a browser
+
+These steps do the same as `k2m login`, with tokens that you create on the websites. Never put a token in
+`k2m.yaml` or in your code.
+
+**Kaggle, on your computer.** On kaggle.com, open *Settings → API Tokens → Generate New Token* and copy the
+token. This command waits for you to paste it and press Enter. It does not show the token, and the token does
+not end up in your shell's history:
+
+```bash
+mkdir -p ~/.kaggle
+python3 -c "import getpass, pathlib; pathlib.Path('~/.kaggle/access_token').expanduser().write_text(getpass.getpass('Kaggle token: '))"
+chmod 600 ~/.kaggle/access_token
+```
+
+**Modal, on your computer.** `modal setup` shows a link that you can open on any device.
+
+**Modal, for Kaggle.** On modal.com, open *Settings → API Tokens → New Token* and make a token only for this, so
+you can revoke it on its own. In your project's folder:
+
+```bash
+k2m kaggle secrets
+```
+
+It asks for the token's ID (`ak-...`) and secret (`as-...`) without showing them.

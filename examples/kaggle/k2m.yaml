@@ -1,7 +1,7 @@
 # Runs examples/kaggle/train.py on Kaggle (CPU, so it starts quickly) with
 # checkpoints in the Modal Volume "k2m-examples" (created on first use).
 #
-#   k2m kaggle secrets -c examples/kaggle/k2m.yaml   # once: token for Kaggle
+#   k2m login -c examples/kaggle/k2m.yaml            # once: token for Kaggle
 #   k2m kaggle run -c examples/kaggle/k2m.yaml       # expect: COMPLETE
 run_name: kaggle-quickstart
 script: train.py

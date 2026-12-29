@@ -68,6 +68,7 @@ at most a few steps of work are lost.
 | Feature | Status |
 |---|---|
 | `k2m.yaml` config with validation and clear error messages | ✅ Done |
+| Sign in through the browser, without copying tokens: `k2m login` | ✅ Done |
 | Guided setup: `k2m init`, and `k2m check` with a fix for every problem | ✅ Done |
 | Full-state checkpoints that resume at the same step, with identical results | ✅ Done |
 | Modal Volume and Hugging Face Hub storage (Modal verified against the real service) | ✅ Done |
@@ -87,17 +88,14 @@ You need Python 3.10+, a [Kaggle](https://www.kaggle.com) account with a verifie
 python3 -m venv k2m-env && source k2m-env/bin/activate
 pip install "k2m[kaggle,modal]"
 
+k2m login                # connect Kaggle and Modal in your browser, once
 k2m init my-project      # writes k2m.yaml and a small train.py that works
 cd my-project
-k2m check                # shows what is missing, and how to fix it
+k2m check                # is everything ready?
 ```
 
-On a new computer, `k2m check` asks for three things, once. The [quick start](docs/quickstart.md) walks
-through them:
-
-1. a Kaggle token in `~/.kaggle/access_token`;
-2. `modal setup`, to sign in to Modal;
-3. `k2m kaggle secrets`, so that Kaggle can save checkpoints to your Modal account.
+`k2m login` opens the sign-in pages for you; there are no tokens to copy. The [quick start](docs/quickstart.md)
+explains each step.
 
 When it says `Ready.`:
 
@@ -114,6 +112,7 @@ mixed precision, a Hugging Face model and a `LightningModule`.
 
 | Command | What it does |
 |---|---|
+| `k2m login` | Connect your Kaggle and Modal accounts in the browser |
 | `k2m init` | Set up a project |
 | `k2m check` | Is everything ready? |
 | `k2m run` | Train on Kaggle, then on Modal if needed. Run it again to continue |
