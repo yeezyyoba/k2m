@@ -140,7 +140,7 @@ class KaggleConfig(_Section):
         enabled: Set to ``false`` to skip Kaggle and start directly on Modal.
         username: Your Kaggle username. Needed when you use an access token
             (``~/.kaggle/access_token``), which does not include it; otherwise
-            ``KAGGLE_USERNAME`` or ``kaggle.json`` is used.
+            ``KAGGLE_USERNAME``, ``kaggle.json`` or the account of ``k2m login`` is used.
         accelerator: ``gpu`` or ``none`` (CPU only).
         time_budget_hours: Stop and hand off after this many hours. Kept below
             Kaggle's 12-hour cap so there is time to save a final checkpoint.
